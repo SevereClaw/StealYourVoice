@@ -311,7 +311,7 @@ public partial class MainWindow
         if (_overlay is { IsVisible: true })
         {
             var (l, r) = _vm.StripChannels(_strip, 2);
-            _overlay.Push(Math.Max(l, r), MuteT.IsChecked);
+            _overlay.Push(Math.Max(l, r), MuteT.IsChecked, PttActive, PttActive ? PttKeyName(_settings.PttVk) : "");
         }
 
         StreamGateTick();
@@ -386,6 +386,28 @@ public partial class MainWindow
 
     private void AddGameMenuItems(ContextMenu menu, UserPreset preset, SlashToggle button)
     {
+        var mode = new MenuItem { Header = "Режим микрофона" + (string.IsNullOrEmpty(preset.Process) ? "" : " в этой игре") };
+        foreach (var (key, title) in new (string?, string)[]
+                 {
+                     (null, "Не менять"),
+                     ("ptt", _settings.PttVk == 0 ? "Нажми и говори (сначала выбери клавишу в настройках)" : $"Нажми и говори ({PttKeyName(_settings.PttVk)})"),
+                     ("open", "Микрофон всегда включён"),
+                 })
+        {
+            var mi = new MenuItem { Header = title, IsCheckable = true, IsChecked = preset.MicMode == key };
+            mi.Click += (_, _) =>
+            {
+                preset.MicMode = key;
+                _settings.Save();
+                if (_activePreset == preset.Name || string.Equals(_activeGame, preset.Process, StringComparison.OrdinalIgnoreCase))
+                    ApplyMicMode(key); // it's the one in use now: switch right away
+                StatusText.Text = key == null ? $"«{preset.Name.ToUpperInvariant()}» НЕ МЕНЯЕТ РЕЖИМ МИКРОФОНА"
+                    : $"«{preset.Name.ToUpperInvariant()}» ВКЛЮЧАЕТ: " + (key == "ptt" ? "НАЖМИ И ГОВОРИ" : "МИКРОФОН ВСЕГДА");
+            };
+            mode.Items.Add(mi);
+        }
+        menu.Items.Add(mode);
+
         var bind = new MenuItem { Header = "Привязать к программе (включается, когда она активна)..." };
         bind.Click += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => ShowBindMenu(preset, button)));
         menu.Items.Add(bind);
@@ -511,10 +533,19 @@ public partial class MainWindow
         var hit = _settings.Presets.FirstOrDefault(p => string.Equals(p.Process, name, StringComparison.OrdinalIgnoreCase));
         if (hit == null) return;
 
-        if (_activeGame == null) _beforeGame = CaptureCurrent(""); // what to return to when they all close
+        if (_activeGame == null)
+        {
+            _beforeGame = CaptureCurrent(""); // what to return to when they all close
+            _beforeGame.MicMode = CurrentMicMode();
+        }
         ApplyUserPreset(hit, $"{Short(GameName(hit.Process!), 18)} В ФОКУСЕ");
         _activeGame = hit.Process;
-        StatusText.Text = $"{GameName(hit.Process!)} В ФОКУСЕ // ПРЕСЕТ «{hit.Name.ToUpperInvariant()}»";
+        StatusText.Text = $"{GameName(hit.Process!)} В ФОКУСЕ // ПРЕСЕТ «{hit.Name.ToUpperInvariant()}»" + hit.MicMode switch
+        {
+            "ptt" when _settings.PttVk != 0 => " // НАЖМИ И ГОВОРИ",
+            "open" => " // МИКРОФОН ВСЕГДА",
+            _ => ""
+        };
     }
 
     /// <summary>Every ~3 s: once every program with a preset is closed, put the old settings back.</summary>

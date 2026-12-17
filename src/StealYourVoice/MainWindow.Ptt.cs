@@ -92,6 +92,21 @@ public partial class MainWindow
         RegisterPttToggleHotkey();
     }
 
+    private string? CurrentMicMode() => _settings.PttVk == 0 ? null : _settings.PttOn ? "ptt" : "open";
+
+    /// <summary>A preset (or the snapshot taken before a game) asks for a mic mode. null = leave it.</summary>
+    private void ApplyMicMode(string? mode)
+    {
+        if (mode == null || _settings.PttVk == 0) return; // no push-to-talk key: «always on» is already the case
+        bool on = mode == "ptt";
+        if (_settings.PttOn == on) return;
+        _settings.PttOn = on;
+        _settings.Save();
+        SyncPtt();
+        UpdatePttBtn();
+        Log.Info("пресет переключил режим: " + (on ? "нажми и говори" : "микрофон всегда включён"));
+    }
+
     /// <summary>The mode-switch hotkey (or the tray menu): push-to-talk ⇄ mic always on.</summary>
     private void TogglePttMode()
     {

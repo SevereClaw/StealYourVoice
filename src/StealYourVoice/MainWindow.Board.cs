@@ -35,6 +35,7 @@ public partial class MainWindow
         BoardAddBtn.Click += _ => AddSounds();
         BoardStopBtn.Click += _ => StopSound();
         BoardStopKeyBtn.Click += _ => StartSlotCapture(-2);
+        InitFriendsGrab();
         BuildBoard();
     }
 
@@ -61,8 +62,17 @@ public partial class MainWindow
             var del = new MenuItem { Header = "Удалить" };
             del.Click += (_, _) =>
             {
+                var gone = _settings.Sounds[idx].Path;
                 _settings.Sounds.RemoveAt(idx);
                 _settings.Save();
+                // a recording of friends lives only in our folder: delete the file with the button
+                try
+                {
+                    if (string.Equals(Path.GetDirectoryName(Path.GetFullPath(gone))?.TrimEnd('\\'), Path.GetFullPath(FriendsDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
+                        && !_settings.Sounds.Exists(x => string.Equals(x.Path, gone, StringComparison.OrdinalIgnoreCase)))
+                        File.Delete(gone);
+                }
+                catch { /* ignore */ }
                 RegisterSoundHotkeys();
                 BuildBoard();
             };
@@ -153,7 +163,11 @@ public partial class MainWindow
         }
         if (_settings.SoundStopVk != 0)
             RegisterHotKey(_hwnd, SoundStopHotkeyId, (uint)_settings.SoundStopMods | 0x4000, (uint)_settings.SoundStopVk);
+        UnregisterHotKey(_hwnd, FriendsGrabHotkeyId);
+        if (_settings.FriendsGrabVk != 0)
+            RegisterHotKey(_hwnd, FriendsGrabHotkeyId, (uint)_settings.FriendsGrabMods | 0x4000, (uint)_settings.FriendsGrabVk);
         UpdateStopKeyBtn();
+        UpdateGrabKeyBtn();
     }
 
     private void UpdateStopKeyBtn() =>
@@ -162,6 +176,7 @@ public partial class MainWindow
     private bool OnSoundHotkey(int id)
     {
         if (id == SoundStopHotkeyId) { StopSound(); return true; }
+        if (id == FriendsGrabHotkeyId) { GrabFriends(); return true; }
         if (id < SoundHotkeyBase || id >= SoundHotkeyBase + MaxSounds) return false;
         PlaySound(id - SoundHotkeyBase);
         return true;
@@ -174,9 +189,10 @@ public partial class MainWindow
         _captureFx = false;
         _captureSlot = slot;
         _captureVoice = null;
-        if (_hwnd != IntPtr.Zero) UnregisterHotKey(_hwnd, slot == -2 ? SoundStopHotkeyId : SoundHotkeyBase + slot);
+        if (_hwnd != IntPtr.Zero) UnregisterHotKey(_hwnd, slot == -2 ? SoundStopHotkeyId : slot == -3 ? FriendsGrabHotkeyId : SoundHotkeyBase + slot);
         var text = "НАЖМИ КЛАВИШУ...  (ESC — ОТМЕНА, BACKSPACE — УБРАТЬ)";
         if (slot == -2) BoardStopKeyBtn.Text = text;
+        else if (slot == -3) BoardGrabKeyBtn.Text = text;
         else StatusText.Text = $"КЛАВИША ДЛЯ «{_settings.Sounds[slot].Name.ToUpperInvariant()}»: {text}";
         Activate();
         Keyboard.Focus(this);
@@ -187,6 +203,7 @@ public partial class MainWindow
     {
         if (_captureSlot == -1) return false;
         if (_captureSlot == -2) { _settings.SoundStopVk = vk; _settings.SoundStopMods = mods; }
+        else if (_captureSlot == -3) { _settings.FriendsGrabVk = vk; _settings.FriendsGrabMods = mods; }
         else if (_captureSlot < _settings.Sounds.Count) { _settings.Sounds[_captureSlot].HotkeyVk = vk; _settings.Sounds[_captureSlot].HotkeyMods = mods; }
         _captureSlot = -1;
         _settings.Save();

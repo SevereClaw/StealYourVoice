@@ -26,6 +26,9 @@ public sealed class UserPreset
 
     /// <summary>Process name (without .exe) that auto-applies this preset while it runs.</summary>
     public string? Process { get; set; }
+
+    /// <summary>Mic mode this preset switches to: "ptt" = push-to-talk, "open" = always on, null = leave as it is.</summary>
+    public string? MicMode { get; set; }
 }
 
 public sealed class SpeakerLayoutPreset
@@ -123,6 +126,9 @@ public sealed class Settings
     public float SoundToFriends { get; set; } = 0.8f;
     public float SoundToMe { get; set; } = 0.6f;
     public int SoundStopVk { get; set; }
+    /// <summary>Global hotkey: save the last seconds of Discord (friends) as a soundboard sound. 0 = none.</summary>
+    public int FriendsGrabVk { get; set; }
+    public int FriendsGrabMods { get; set; }
     public int SoundStopMods { get; set; }
     public int FxHotkeyMods { get; set; }
 

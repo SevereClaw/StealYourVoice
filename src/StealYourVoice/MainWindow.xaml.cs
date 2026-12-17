@@ -197,6 +197,7 @@ public partial class MainWindow : Window
         if (_tick % 3 == 1) TwoMicTick();
         if (_tick % 60 == 15) AppsTick();
         if (_tick % 30 == 7) BoardTick();
+        if (_tick % 30 == 19) FriendsTick();
         if (_tick % 150 == 0) SyncVolumeKeys();
 
         if (!_vm.IsConnected)
@@ -426,6 +427,7 @@ public partial class MainWindow : Window
             {
                 var fresh = CaptureCurrent(preset.Name);
                 fresh.Process = preset.Process;
+                fresh.MicMode = preset.MicMode;
                 var i = _settings.Presets.IndexOf(preset);
                 if (i >= 0) _settings.Presets[i] = fresh;
                 _settings.Save();
@@ -482,7 +484,7 @@ public partial class MainWindow : Window
         if (name.Length == 0) return;
         var existing = _settings.Presets.FindIndex(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
         var p = CaptureCurrent(name);
-        if (existing >= 0) { p.Process = _settings.Presets[existing].Process; _settings.Presets[existing] = p; }
+        if (existing >= 0) { p.Process = _settings.Presets[existing].Process; p.MicMode = _settings.Presets[existing].MicMode; _settings.Presets[existing] = p; }
         else _settings.Presets.Add(p);
         _settings.Save();
         SaveOverlay.Visibility = Visibility.Collapsed;
@@ -553,6 +555,7 @@ public partial class MainWindow : Window
             $"{S("A1")}={(p.A1 ? 1 : 0)};" +
             $"{S("B1")}={(p.B1 ? 1 : 0)};" +
             $"{B1("Gain")}={VmClient.F(p.OutGain)};");
+        ApplyMicMode(p.MicMode);
     }
 
     // ───────────────────────── mute hotkey ─────────────────────────
@@ -1108,6 +1111,7 @@ public partial class MainWindow : Window
         // push-to-talk lives in this program: don't leave the mic muted in Voicemeeter after we're gone
         if (PttActive) { _pttTimer?.Stop(); SetPttMute(false); }
         StopListen();
+        StopFriendsGrab();
         _settings.Flush();
         _toast?.Close();
         _micWatcher?.Dispose();

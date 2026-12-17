@@ -120,13 +120,15 @@ public sealed class MiniOverlay : Window
     }
 
     /// <summary>Feed the post-mute mic level ~30 times per second.</summary>
-    public void Push(float linear, bool muted)
+    /// <param name="ptt">push-to-talk mode: "muted" then just means the key isn't held — show it quietly, not as MIC OFF</param>
+    /// <param name="pttKey">key name shown while waiting, e.g. "CAPSLOCK"</param>
+    public void Push(float linear, bool muted, bool ptt = false, string pttKey = "")
     {
-        _face.Push(linear, muted);
+        _face.Push(linear, muted, ptt, pttKey);
 
         var now = DateTime.Now;
         if (P5.ToDb(linear) > -45) _lastTalk = now;
-        bool lit = muted || (now - _lastTalk).TotalMilliseconds < 500;
+        bool lit = (muted && !ptt) || (ptt && !muted) || (now - _lastTalk).TotalMilliseconds < 500;
         double target = lit ? Solid : _silentOpacity * Solid;
         // snap up quickly, fade down gently
         _opacity += (target - _opacity) * (target > _opacity ? 0.5 : 0.1);
@@ -137,7 +139,8 @@ public sealed class MiniOverlay : Window
     {
         private const int Blades = 14;
         private double _db = -90;
-        private bool _muted;
+        private bool _muted, _ptt;
+        private string _pttKey = "";
         private int _lastKey = int.MinValue;
 
         public string? Note;
@@ -145,15 +148,17 @@ public sealed class MiniOverlay : Window
         public double NoteFrac;
         private double _noteShown;
 
-        public void Push(float linear, bool muted)
+        public void Push(float linear, bool muted, bool ptt, string pttKey)
         {
             var db = P5.ToDb(linear);
             _db = db > _db ? db : Math.Max(db, _db - 2);
             _muted = muted;
+            _pttKey = pttKey;
 
             // repaint only when the picture would actually differ (a note animates, so it always repaints)
             bool note = Note != null && DateTime.Now < NoteUntil;
-            int key = note ? -2 : muted ? -1 : (int)Math.Round(Math.Clamp((_db + 60) / 60.0, 0, 1) * Blades);
+            int key = note ? -2 : muted ? (ptt ? -3 : -1) : (int)Math.Round(Math.Clamp((_db + 60) / 60.0, 0, 1) * Blades) + (ptt ? 100 : 0);
+            _ptt = ptt;
             if (!note && key == _lastKey) return;
             _lastKey = key;
             InvalidateVisual();
@@ -178,6 +183,15 @@ public sealed class MiniOverlay : Window
                 return;
             }
 
+            if (_muted && _ptt)
+            {
+                // push-to-talk, key not held: a calm plate, not an alarm
+                dc.DrawGeometry(P5.Black, P5.Pen(P5.Grey, 2), P5.Slant(plate, 9));
+                var t = P5.Text(this, string.IsNullOrEmpty(_pttKey) ? "PTT" : "PTT · " + _pttKey, P5.HeavyItalic, 12, P5.Grey);
+                dc.DrawText(t, new Point((w - t.Width) / 2, (h - t.Height) / 2));
+                return;
+            }
+
             if (_muted)
             {
                 dc.DrawGeometry(P5.Red, P5.Pen(P5.Black, 2), P5.Slant(plate, 9));
@@ -186,8 +200,9 @@ public sealed class MiniOverlay : Window
                 return;
             }
 
-            dc.DrawGeometry(P5.Black, P5.Pen(P5.White, 2), P5.Slant(plate, 9));
-            var label = P5.Text(this, "MIC", P5.HeavyItalic, 12, P5.White);
+            // push-to-talk with the key held: red frame and «PTT» instead of «MIC» — you're on air
+            dc.DrawGeometry(P5.Black, P5.Pen(_ptt ? P5.Red : P5.White, 2), P5.Slant(plate, 9));
+            var label = P5.Text(this, _ptt ? "PTT" : "MIC", P5.HeavyItalic, 12, _ptt ? P5.Red : P5.White);
             dc.DrawText(label, new Point(14, (h - label.Height) / 2));
 
             double x0 = 14 + label.Width + 8, x1 = w - 14;

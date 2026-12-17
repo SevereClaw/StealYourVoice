@@ -254,6 +254,10 @@
                                     <c:SlashToggle x:Name="BoardStopBtn" Text="■ СТОП" IsToggle="False" FontSize="14" Height="38" Tilt="1" Sound="" Hint="Остановить звук" />
                                     <c:SlashToggle x:Name="BoardStopKeyBtn" Text="СТОП НА КЛАВИШЕ: НЕТ" IsToggle="False" FontSize="12" Height="32"
                                                    Hint="Глобальная клавиша, которая останавливает звук. Backspace — убрать, Esc — отмена" />
+                                    <c:SlashToggle x:Name="BoardGrabBtn" Text="● ЗАПИСАТЬ ДРУЗЕЙ" IsToggle="False" FontSize="14" Height="38" Tilt="-0.5" Sound=""
+                                                   Hint="Сохранить последние 10 секунд Discord (что говорили друзья) новым звуком саундборда" />
+                                    <c:SlashToggle x:Name="BoardGrabKeyBtn" Text="ЗАПИСЬ ДРУЗЕЙ НА КЛАВИШЕ: НЕТ" IsToggle="False" FontSize="12" Height="32"
+                                                   Hint="Глобальная клавиша: друзья смешно сказали — жми, и последние 10 секунд Discord станут звуком на кнопке. Backspace — убрать, Esc — отмена" />
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
