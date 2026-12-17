@@ -12,7 +12,7 @@ namespace StealYourVoice;
 /// <summary>Auto-calibration and diagnostics.</summary>
 public partial class MainWindow
 {
-    private enum ToolMode { None, Calib, Diag }
+    private enum ToolMode { None, Calib, Diag, Info }
     private enum Phase { Idle, Silence, Speech }
 
     private const double SilenceSeconds = 3;
@@ -416,8 +416,28 @@ public partial class MainWindow
             ? "Цепочка в порядке. Если голос всё равно не нравится, запусти автонастройку."
             : "Жми кнопки справа: большую часть исправлю сам.";
 
+        Log.Info($"диагностика: проблем {fails}, предупреждений {warns}");
+        AddRow(Sev.Info, "Если что-то работает не так, а проверка этого не видит, открой журнал: там записаны ошибки и падения программы.",
+            "ЖУРНАЛ", () => Log.Open());
+
         AddToolButton("ПРОВЕРИТЬ ЕЩЁ РАЗ", StartDiagnostics);
         AddToolButton("АВТОНАСТРОЙКА", StartCalibration);
+        AddToolButton("ЗАКРЫТЬ", CloseTool);
+    }
+
+    // ───────────────────────── info panel (what's new, settings trouble) ─────────────────────────
+
+    /// <summary>Show a message in the tool panel. Does nothing while calibration or diagnostics is running.</summary>
+    private void ShowInfo(string title, string step, string sub, string body, Sev sev = Sev.Info)
+    {
+        if (_toolMode is ToolMode.Calib or ToolMode.Diag) return;
+        OpenTool(ToolMode.Info, title);
+        ToolButtons.Children.Clear();
+        ToolMeter.Visibility = Visibility.Collapsed;
+        ToolStep.Text = step;
+        ToolSub.Text = sub;
+        foreach (var block in body.Split("\n\n", StringSplitOptions.RemoveEmptyEntries))
+            AddRow(sev, block.Trim());
         AddToolButton("ЗАКРЫТЬ", CloseTool);
     }
 

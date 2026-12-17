@@ -132,6 +132,15 @@ public partial class MainWindow : Window
 
         SetupTray();
 
+        if (Settings.LoadProblem is { } problem)
+        {
+            _tray?.ShowBalloonTip(6000, "Steal Your Voice", problem, System.Windows.Forms.ToolTipIcon.Warning);
+            Loaded += (_, _) => ShowInfo("НАСТРОЙКИ", "ФАЙЛ НАСТРОЕК БЫЛ ПОВРЕЖДЁН", problem,
+                "Обычно так бывает, если компьютер выключился или программа упала в момент сохранения. " +
+                "Теперь настройки сохраняются так, что это не повторится.\n\n" +
+                "Проверь пресеты, голоса и саундборд. Подробности — в журнале (ДИАГНОСТИКА → ЖУРНАЛ).", Sev.Warn);
+        }
+
         // auto-update: first check shortly after start, then every 6 hours
         UpdateBtn.Click += _ => ApplyUpdate();
         _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
@@ -870,6 +879,7 @@ public partial class MainWindow : Window
     }
 
     private DateTime _lastUpdateCheck = DateTime.MinValue;
+    private bool _justUpdated = Array.IndexOf(Environment.GetCommandLineArgs(), "--updated") >= 0;
 
     private async System.Threading.Tasks.Task CheckForUpdates(bool manual)
     {
@@ -894,16 +904,31 @@ public partial class MainWindow : Window
             if (await _updater.CheckAndDownloadAsync(progress))
             {
                 var v = _updater.Latest;
-                UpdateBtn.Text = $"ОБНОВИТЬ ДО v{v?.Major}.{v?.Minor}.{Math.Max(v?.Build ?? 0, 0)}";
+                var label = $"v{v?.Major}.{v?.Minor}.{Math.Max(v?.Build ?? 0, 0)}";
+                UpdateBtn.Text = $"ОБНОВИТЬ ДО {label}";
                 UpdateBtn.IsChecked = true;
                 UpdateBtn.Visibility = Visibility.Visible;
+                UpdateBtn.ToolTip = _updater.Notes == null
+                    ? "Вышла новая версия — нажми, чтобы обновиться и перезапуститься"
+                    : $"Что нового в {label}:\n\n{_updater.Notes}\n\nНажми, чтобы обновиться и перезапуститься.";
                 if (!IsVisible)
-                    _tray?.ShowBalloonTip(3000, "Steal Your Voice", "Скачано обновление — открой окно и нажми «Обновить».",
+                {
+                    var first = _updater.Notes?.Split('\n')[0];
+                    _tray?.ShowBalloonTip(3000, $"Steal Your Voice {label}",
+                        (string.IsNullOrEmpty(first) ? "" : first + "\n") + "Скачано обновление — открой окно и нажми «Обновить».",
                         System.Windows.Forms.ToolTipIcon.Info);
+                }
             }
             else
             {
                 UpdateBtn.Visibility = Visibility.Collapsed;
+                // first check after an update: show what changed in this version, once
+                if (_justUpdated && _updater.Latest is { } l && l.Major == Updater.Current.Major && l.Minor == Updater.Current.Minor
+                    && Math.Max(l.Build, 0) == Math.Max(Updater.Current.Build, 0) && _updater.Notes != null)
+                {
+                    _justUpdated = false;
+                    ShowInfo("ЧТО НОВОГО", $"ОБНОВЛЕНО ДО {VersionLabel}", "Вот что поменялось:", _updater.Notes.Replace("\n", "\n\n"));
+                }
                 if (manual)
                 {
                     VersionText.Text = _updater.Latest == null

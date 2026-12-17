@@ -28,6 +28,8 @@ public partial class App : Application
         }
 
         bool updated = Array.IndexOf(e.Args, "--updated") >= 0;
+        HookCrashes();
+        Log.Info($"запуск v{Updater.Current.ToString(3)}{(updated ? " (после обновления)" : "")}, Windows {Environment.OSVersion.Version}");
 
         _single = new Mutex(true, "StealYourVoice.SingleInstance", out bool created);
         if (!created && updated)
@@ -53,8 +55,42 @@ public partial class App : Application
         if (!minimized) w.Show();
     }
 
+    private readonly System.Collections.Generic.Queue<DateTime> _recentErrors = new();
+
+    /// <summary>Every unhandled error goes to log.txt. UI errors are survived unless they repeat in a loop.</summary>
+    private void HookCrashes()
+    {
+        DispatcherUnhandledException += (_, ev) =>
+        {
+            Log.Error("ошибка в интерфейсе", ev.Exception);
+            var now = DateTime.Now;
+            _recentErrors.Enqueue(now);
+            while (_recentErrors.Count > 0 && now - _recentErrors.Peek() > TimeSpan.FromSeconds(10)) _recentErrors.Dequeue();
+            if (_recentErrors.Count <= 3)
+            {
+                ev.Handled = true; // keep the panel (and the mic chain) alive
+                return;
+            }
+            Log.Warn("ошибки повторяются — программа закрывается");
+            try
+            {
+                MessageBox.Show("Steal Your Voice упал из-за повторяющейся ошибки.\n\nПодробности записаны в журнал:\n" + Log.FilePath,
+                    "Steal Your Voice", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            catch { /* ignore */ }
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, ev) =>
+            Log.Error(ev.IsTerminating ? "критическая ошибка, программа закрывается" : "ошибка в фоновом потоке", ev.ExceptionObject as Exception);
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, ev) =>
+        {
+            Log.Error("ошибка в фоновой задаче", ev.Exception);
+            ev.SetObserved();
+        };
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        Log.Info($"выход (код {e.ApplicationExitCode})");
         try { _single?.ReleaseMutex(); } catch { /* ignore */ }
         base.OnExit(e);
     }

@@ -25,6 +25,8 @@ public sealed class Updater
 
     public Version? Latest { get; private set; }
     public string? ReleaseUrl { get; private set; }
+    /// <summary>"What's new" of the latest release (its body on GitHub), cleaned of Markdown. Null if empty.</summary>
+    public string? Notes { get; private set; }
     public bool Ready => _downloadedPath != null && File.Exists(_downloadedPath);
 
     private string? _downloadedPath;
@@ -62,6 +64,7 @@ public sealed class Updater
             var root = doc.RootElement;
             var tag = root.GetProperty("tag_name").GetString() ?? "";
             ReleaseUrl = root.TryGetProperty("html_url", out var hu) ? hu.GetString() : null;
+            Notes = root.TryGetProperty("body", out var bd) && bd.ValueKind == JsonValueKind.String ? CleanNotes(bd.GetString()) : null;
             if (!Version.TryParse(tag.TrimStart('v', 'V'), out var latest)) return false;
             Latest = latest;
             if (Normalize(latest) <= Normalize(Current)) return false;
@@ -108,6 +111,7 @@ public sealed class Updater
 
             if (expect > 0 && new FileInfo(file).Length != expect)
             {
+                Log.Warn($"обновление v{latest}: скачалось {new FileInfo(file).Length} байт вместо {expect}, пропускаю");
                 File.Delete(file);
                 return false;
             }
@@ -128,10 +132,12 @@ public sealed class Updater
             }
 
             _downloadedPath = target;
+            Log.Info($"скачано обновление v{latest}");
             return true;
         }
-        catch
+        catch (Exception ex)
         {
+            Log.Warn($"проверка обновлений не удалась: {ex.GetType().Name}: {ex.Message}");
             return false;
         }
     }
@@ -157,12 +163,34 @@ public sealed class Updater
             }
 
             Process.Start(new ProcessStartInfo(exe, "--updated") { UseShellExecute = false });
+            Log.Info($"обновляюсь до v{Latest}, перезапуск");
             return true;
         }
-        catch
+        catch (Exception ex)
         {
+            Log.Error("не удалось установить обновление", ex);
             return false;
         }
+    }
+
+    /// <summary>Release body → plain lines for a tooltip: no headings marks, "- " becomes "• ", no auto-generated footer.</summary>
+    private static string? CleanNotes(string? body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return null;
+        var sb = new System.Text.StringBuilder();
+        foreach (var raw in body.Replace("\r", "").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("**Full Changelog**") || line.StartsWith("<!--")) continue;
+            if (line.StartsWith("#")) line = line.TrimStart('#').Trim();
+            if (line.StartsWith("- ") || line.StartsWith("* ")) line = "• " + line[2..];
+            line = line.Replace("**", "").Replace("`", "");
+            if (line.Length == 0 && (sb.Length == 0 || sb.ToString().EndsWith("\n\n"))) continue;
+            sb.Append(line).Append('\n');
+        }
+        var text = sb.ToString().Trim();
+        if (text.Length > 900) text = text[..900].TrimEnd() + "…";
+        return text.Length == 0 ? null : text;
     }
 
     private static Version Normalize(Version v) =>

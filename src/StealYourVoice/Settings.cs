@@ -200,22 +200,73 @@ public sealed class Settings
     private static readonly string FilePath = Path.Combine(Dir, "settings.json");
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
+    private static readonly string BackupPath = Path.Combine(Dir, "settings.bak.json");
+    private static string TempPath => FilePath + ".tmp";
+
+    /// <summary>What happened while loading, for the user: null when settings.json was fine.</summary>
+    public static string? LoadProblem { get; private set; }
+
     public static Settings Load()
     {
+        bool hadMain = File.Exists(FilePath);
+        if (hadMain)
+        {
+            var s = TryRead(FilePath, out var err);
+            if (s != null) return s;
+
+            // settings.json is broken (power cut or crash mid-write): keep a copy, then fall back to the backup
+            Log.Error("settings.json не читается", err);
+            var keep = Path.Combine(Dir, $"settings.broken-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+            try { File.Copy(FilePath, keep, true); } catch { /* ignore */ }
+
+            var b = File.Exists(BackupPath) ? TryRead(BackupPath, out var berr) : null;
+            if (b != null)
+            {
+                LoadProblem = "Файл настроек был повреждён — восстановил последнюю рабочую копию.";
+                Log.Warn($"настройки восстановлены из settings.bak.json, битый файл сохранён как {Path.GetFileName(keep)}");
+                return b;
+            }
+            LoadProblem = $"Файл настроек повреждён, а копии нет — начал с чистых настроек. Старый файл сохранён: {Path.GetFileName(keep)}.";
+            Log.Warn("резервной копии нет или она тоже битая — чистые настройки");
+            return new Settings();
+        }
+
+        // no settings.json: maybe the app died between writing the temp file and swapping it in
+        foreach (var p in new[] { TempPath, BackupPath })
+        {
+            if (!File.Exists(p)) continue;
+            var s = TryRead(p, out _);
+            if (s != null)
+            {
+                Log.Warn($"settings.json нет, настройки взяты из {Path.GetFileName(p)}");
+                return s;
+            }
+        }
+
+        // migrate from v0.1 strip.txt
+        var fresh = new Settings();
         try
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
-
-            // migrate from v0.1 strip.txt
-            var s = new Settings();
             var old = Path.Combine(Dir, "strip.txt");
-            if (File.Exists(old) && int.TryParse(File.ReadAllText(old).Trim(), out var strip)) s.Strip = strip;
-            return s;
+            if (File.Exists(old) && int.TryParse(File.ReadAllText(old).Trim(), out var strip)) fresh.Strip = strip;
         }
-        catch
+        catch { /* ignore */ }
+        return fresh;
+    }
+
+    private static Settings? TryRead(string path, out Exception? error)
+    {
+        error = null;
+        try
         {
-            return new Settings();
+            var text = File.ReadAllText(path);
+            if (string.IsNullOrWhiteSpace(text)) { error = new InvalidDataException("пустой файл"); return null; }
+            return JsonSerializer.Deserialize<Settings>(text);
+        }
+        catch (Exception ex)
+        {
+            error = ex;
+            return null;
         }
     }
 
@@ -246,8 +297,30 @@ public sealed class Settings
         try
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+
+            // write the whole file next to the real one and flush it to disk first,
+            // so a power cut can only ever leave the old settings.json or the new one, never half of it
+            var json = JsonSerializer.Serialize(this, Json);
+            using (var fs = new FileStream(TempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var w = new StreamWriter(fs, new System.Text.UTF8Encoding(false)))
+            {
+                w.Write(json);
+                w.Flush();
+                fs.Flush(true);
+            }
+
+            if (File.Exists(FilePath))
+            {
+                // the previous settings.json becomes settings.bak.json in the same step
+                try { File.Replace(TempPath, FilePath, BackupPath, true); }
+                catch (Exception)
+                {
+                    File.Copy(FilePath, BackupPath, true);
+                    File.Move(TempPath, FilePath, true);
+                }
+            }
+            else File.Move(TempPath, FilePath, true);
         }
-        catch { /* ignore */ }
+        catch (Exception ex) { Log.Error("не удалось сохранить настройки", ex); }
     }
 }
