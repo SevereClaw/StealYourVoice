@@ -98,6 +98,11 @@ public sealed class Settings
     public bool TwoMicWarn { get; set; } = true;
     /// <summary>Push-to-talk key (virtual key; 4/5/6 = middle / 4th / 5th mouse button). 0 = off.</summary>
     public int PttVk { get; set; }
+    /// <summary>Push-to-talk switched on (the key stays remembered while it's off).</summary>
+    public bool PttOn { get; set; } = true;
+    /// <summary>Global hotkey that switches between push-to-talk and an always-open mic. 0 = none.</summary>
+    public int PttToggleVk { get; set; }
+    public int PttToggleMods { get; set; }
     /// <summary>Warn over the game when the mic clips (hardware input overload).</summary>
     public bool ClipWarn { get; set; } = true;
 

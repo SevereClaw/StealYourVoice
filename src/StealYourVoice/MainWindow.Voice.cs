@@ -221,6 +221,7 @@ public partial class MainWindow
     private void StartVoiceCapture(string name)
     {
         _capturingHotkey = true;
+        CancelPttToggleCapture();
         _captureFx = false;
         _captureSlot = -1;
         _captureVoice = name;

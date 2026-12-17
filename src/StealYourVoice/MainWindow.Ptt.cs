@@ -20,10 +20,15 @@ public partial class MainWindow
     private bool _pttOpen;
     private DateTime _pttReleasedAt = DateTime.MinValue;
     private bool _capturePtt;
+    private bool _capturePttToggle;
+    private const int PttToggleHotkeyId = 0x5355;
+
+    private bool PttActive => _settings.PttVk != 0 && _settings.PttOn;
 
     private void InitPtt()
     {
         PttBtn.Click += _ => StartPttCapture();
+        PttToggleBtn.Click += _ => StartPttToggleCapture();
         PreviewMouseDown += (_, e) =>
         {
             if (!_capturePtt) return;
@@ -42,6 +47,77 @@ public partial class MainWindow
         SyncPtt();
     }
 
+    // ── switching modes on a key: push-to-talk ⇄ mic always on ──
+
+    private void RegisterPttToggleHotkey()
+    {
+        if (_hwnd == IntPtr.Zero) return;
+        UnregisterHotKey(_hwnd, PttToggleHotkeyId);
+        if (_settings.PttToggleVk == 0) { PttToggleBtn.Text = "СМЕНА РЕЖИМА НА КЛАВИШЕ: НЕТ"; return; }
+        var name = KeyName(_settings.PttToggleVk, _settings.PttToggleMods);
+        bool ok = RegisterHotKey(_hwnd, PttToggleHotkeyId, (uint)_settings.PttToggleMods | 0x4000, (uint)_settings.PttToggleVk);
+        PttToggleBtn.Text = ok ? $"СМЕНА РЕЖИМА НА КЛАВИШЕ: {name}" : $"{name} ЗАНЯТА — ВЫБЕРИ ДРУГУЮ";
+    }
+
+    private void StartPttToggleCapture()
+    {
+        _capturingHotkey = true;
+        _capturePttToggle = true;
+        if (_capturePtt) { _capturePtt = false; UpdatePttBtn(); }
+        _captureSlot = -1;
+        _captureVoice = null;
+        if (_hwnd != IntPtr.Zero) UnregisterHotKey(_hwnd, PttToggleHotkeyId);
+        PttToggleBtn.Text = "НАЖМИ КЛАВИШУ...  (ESC — ОТМЕНА, BACKSPACE — УБРАТЬ)";
+        Activate();
+        Keyboard.Focus(this);
+    }
+
+    /// <summary>Part of the window's hotkey capture: store the mode-switch key. False if this capture isn't for it.</summary>
+    private bool FinishPttToggleCapture(int vk, int mods)
+    {
+        if (!_capturePttToggle) return false;
+        _capturePttToggle = false;
+        _settings.PttToggleVk = vk;
+        _settings.PttToggleMods = mods;
+        _settings.Save();
+        RegisterPttToggleHotkey();
+        StatusText.Text = vk == 0 ? "КЛАВИША СМЕНЫ РЕЖИМА УБРАНА" : $"{KeyName(vk, mods)} ПЕРЕКЛЮЧАЕТ «НАЖМИ И ГОВОРИ» ⇄ «МИКРОФОН ВСЕГДА»";
+        return true;
+    }
+
+    private void CancelPttToggleCapture()
+    {
+        if (!_capturePttToggle) return;
+        _capturePttToggle = false;
+        RegisterPttToggleHotkey();
+    }
+
+    /// <summary>The mode-switch hotkey (or the tray menu): push-to-talk ⇄ mic always on.</summary>
+    private void TogglePttMode()
+    {
+        if (_settings.PttVk == 0)
+        {
+            ShowPresetBanner("НАЖМИ И ГОВОРИ", "НЕ ВЫБРАНА КЛАВИША", true);
+            StatusText.Text = "СНАЧАЛА ВЫБЕРИ КЛАВИШУ В НАСТРОЙКАХ → «НАЖМИ И ГОВОРИ»";
+            return;
+        }
+        _settings.PttOn = !_settings.PttOn;
+        _settings.Save();
+        SyncPtt();
+        UpdatePttBtn();
+        if (_settings.PttOn)
+        {
+            ShowPresetBanner("НАЖМИ И ГОВОРИ", "ДЕРЖИ " + PttKeyName(_settings.PttVk));
+            StatusText.Text = $"НАЖМИ И ГОВОРИ: МИКРОФОН ВКЛЮЧЁН, ПОКА ДЕРЖИШЬ {PttKeyName(_settings.PttVk)}";
+        }
+        else
+        {
+            ShowPresetBanner("МИКРОФОН ВСЕГДА ВКЛЮЧЁН", "БЕЗ КЛАВИШИ");
+            StatusText.Text = "МИКРОФОН ВСЕГДА ВКЛЮЧЁН — «НАЖМИ И ГОВОРИ» НА ПАУЗЕ";
+        }
+        Log.Info(_settings.PttOn ? "режим: нажми и говори" : "режим: микрофон всегда включён");
+    }
+
     private static string PttKeyName(int vk) => vk switch
     {
         0x04 => "КОЛЁСИКО МЫШИ",
@@ -52,13 +128,21 @@ public partial class MainWindow
 
     private void UpdatePttBtn()
     {
-        PttBtn.Text = _settings.PttVk == 0 ? "НАЖМИ И ГОВОРИ: ВЫКЛ" : $"НАЖМИ И ГОВОРИ: {PttKeyName(_settings.PttVk)}";
+        PttBtn.Text = _settings.PttVk == 0 ? "НАЖМИ И ГОВОРИ: ВЫКЛ"
+            : _settings.PttOn ? $"НАЖМИ И ГОВОРИ: {PttKeyName(_settings.PttVk)}"
+            : $"НАЖМИ И ГОВОРИ: {PttKeyName(_settings.PttVk)} (ПАУЗА)";
+        if (_trayPtt != null)
+        {
+            _trayPtt.Enabled = _settings.PttVk != 0;
+            _trayPtt.Checked = PttActive;
+        }
     }
 
     private void StartPttCapture()
     {
         _capturingHotkey = true; // reuse the window's key capture
         _capturePtt = true;
+        CancelPttToggleCapture();
         _captureSlot = -1;
         _captureVoice = null;
         PttBtn.Text = "НАЖМИ КЛАВИШУ ИЛИ КНОПКУ МЫШИ 4/5  (ESC — ОТМЕНА, BACKSPACE — ВЫКЛЮЧИТЬ)";
@@ -97,6 +181,7 @@ public partial class MainWindow
             RegisterMuteHotkey();
         }
         _settings.PttVk = vk;
+        if (vk != 0) _settings.PttOn = true; // picking a key means you want it now
         _settings.Save();
         UpdatePttBtn();
         SyncPtt();
@@ -110,7 +195,7 @@ public partial class MainWindow
     /// <summary>Start or stop watching the key; on stop the mic is left switched on.</summary>
     private void SyncPtt()
     {
-        if (_settings.PttVk == 0)
+        if (!PttActive)
         {
             if (_pttTimer != null)
             {
@@ -154,7 +239,7 @@ public partial class MainWindow
     /// <summary>After Voicemeeter (re)connects: the mic must be closed again if the key isn't held.</summary>
     private void ReapplyPtt()
     {
-        if (_settings.PttVk == 0) return;
+        if (!PttActive) return;
         _pttOpen = true;
         PttTick();
     }

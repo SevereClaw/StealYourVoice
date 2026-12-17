@@ -170,6 +170,7 @@ public partial class MainWindow
     private void StartSlotCapture(int slot)
     {
         _capturingHotkey = true;
+        CancelPttToggleCapture();
         _captureFx = false;
         _captureSlot = slot;
         _captureVoice = null;

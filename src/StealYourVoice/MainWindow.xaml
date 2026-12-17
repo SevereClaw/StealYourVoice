@@ -426,6 +426,8 @@
                                    Hint="Глобальная горячая клавиша вкл/выкл микрофона. Нажми и введи комбинацию. Backspace — убрать, Esc — отмена" />
                                 <c:SlashToggle x:Name="PttBtn" IsToggle="False" Text="НАЖМИ И ГОВОРИ: ВЫКЛ" FontSize="12" Height="32" Tilt="-0.5"
                                    Hint="Push-to-talk: микрофон включён, только пока держишь клавишу или кнопку мыши 4/5 — сразу для Discord, игр и записи. Нажми и выбери клавишу. Backspace — выключить, Esc — отмена" />
+                                <c:SlashToggle x:Name="PttToggleBtn" IsToggle="False" Text="СМЕНА РЕЖИМА НА КЛАВИШЕ: НЕТ" FontSize="12" Height="32" Tilt="0.5"
+                                   Hint="Глобальная клавиша: переключает «нажми и говори» ⇄ «микрофон всегда включён», не заходя в настройки. Нажми и введи комбинацию. Backspace — убрать, Esc — отмена" />
                                 <c:SlashToggle x:Name="VolKeysT" Text="КЛАВИШИ ГРОМКОСТИ" FontSize="12" Height="32" Tilt="1"
                                    Hint="Клавиши громкости на клавиатуре (тише / громче / без звука) управляют громкостью наушников в Voicemeeter. Работает, пока звук Windows идёт через Voicemeeter" />
                             </WrapPanel>

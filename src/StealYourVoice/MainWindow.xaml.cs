@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer;
     private System.Windows.Forms.NotifyIcon? _tray;
     private System.Windows.Forms.ToolStripMenuItem? _trayMute;
+    private System.Windows.Forms.ToolStripMenuItem? _trayPtt;
     private int _strip;
     private int _tick;
     private bool _exiting;
@@ -173,6 +174,8 @@ public partial class MainWindow : Window
         RegisterFxHotkey();
         RegisterSoundHotkeys();
         RegisterVoiceKeys();
+        RegisterPttToggleHotkey();
+        UpdatePttBtn(); // the tray menu exists now
     }
 
     // ───────────────────────── polling ─────────────────────────
@@ -583,6 +586,7 @@ public partial class MainWindow : Window
     {
         _capturingHotkey = true;
         _captureFx = fx;
+        CancelPttToggleCapture();
         _captureSlot = -1;
         _captureVoice = null;
         if (_hwnd != IntPtr.Zero) UnregisterHotKey(_hwnd, fx ? FxHotkeyId : HotkeyId);
@@ -612,6 +616,7 @@ public partial class MainWindow : Window
                 _captureSlot = -1;
                 if (_captureVoice != null) StatusText.Text = "ОТМЕНЕНО";
                 _captureVoice = null;
+                CancelPttToggleCapture();
                 RegisterMuteHotkey();
                 RegisterFxHotkey();
                 RegisterSoundHotkeys();
@@ -620,6 +625,7 @@ public partial class MainWindow : Window
                 return;
             case Key.Back:
                 _capturingHotkey = false;
+                if (FinishPttToggleCapture(0, 0)) return;
                 if (FinishSlotCapture(0, 0)) return;
                 if (FinishVoiceCapture(0, 0)) return;
                 if (_captureFx) { _settings.FxHotkeyVk = 0; _settings.FxHotkeyMods = 0; }
@@ -641,13 +647,15 @@ public partial class MainWindow : Window
         {
             // stay in capture mode and explain
             var msg = $"{key.ToString().ToUpperInvariant()} НЕЛЬЗЯ БЕЗ CTRL/ALT/SHIFT — ДРУГУЮ?";
-            if (_captureSlot != -1 || _captureVoice != null) StatusText.Text = msg;
+            if (_capturePttToggle) PttToggleBtn.Text = msg;
+            else if (_captureSlot != -1 || _captureVoice != null) StatusText.Text = msg;
             else (_captureFx ? FxHotkeyBtn : HotkeyBtn).Text = msg;
             Audio.Sfx.Play("cancel");
             return;
         }
 
         _capturingHotkey = false;
+        if (FinishPttToggleCapture(KeyInterop.VirtualKeyFromKey(key), mods)) return;
         if (FinishSlotCapture(KeyInterop.VirtualKeyFromKey(key), mods)) return;
         if (FinishVoiceCapture(KeyInterop.VirtualKeyFromKey(key), mods)) return;
         if (_captureFx)
@@ -688,6 +696,11 @@ public partial class MainWindow : Window
         else if (msg == WM_HOTKEY && wParam.ToInt32() == FxHotkeyId)
         {
             SetFx(!_settings.FxOn, true);
+            handled = true;
+        }
+        else if (msg == WM_HOTKEY && wParam.ToInt32() == PttToggleHotkeyId)
+        {
+            TogglePttMode();
             handled = true;
         }
         else if (msg == WM_HOTKEY && OnSoundHotkey(wParam.ToInt32())) handled = true;
@@ -988,6 +1001,8 @@ public partial class MainWindow : Window
         menu.Items.Add("Показать", null, (_, _) => ShowFromTray());
         _trayMute = new System.Windows.Forms.ToolStripMenuItem("Выключить микрофон", null, (_, _) => ToggleMute());
         menu.Items.Add(_trayMute);
+        _trayPtt = new System.Windows.Forms.ToolStripMenuItem("Нажми и говори", null, (_, _) => TogglePttMode());
+        menu.Items.Add(_trayPtt);
         menu.Items.Add("Открыть Voicemeeter", null, (_, _) => _vm.Script("Command.Show=1;"));
         menu.Items.Add("Папка со своими звуками", null, (_, _) =>
         {
@@ -1091,7 +1106,7 @@ public partial class MainWindow : Window
             _vm.Set($"Strip[{_vm.HardwareStrips + 1}].B2", 0);
         if (_hwnd != IntPtr.Zero) UnregisterHotKey(_hwnd, HotkeyId);
         // push-to-talk lives in this program: don't leave the mic muted in Voicemeeter after we're gone
-        if (_settings.PttVk != 0) { _pttTimer?.Stop(); SetPttMute(false); }
+        if (PttActive) { _pttTimer?.Stop(); SetPttMute(false); }
         StopListen();
         _settings.Flush();
         _toast?.Close();
