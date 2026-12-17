@@ -94,6 +94,9 @@ public partial class MainWindow : Window
         InitVoiceFx();
         InitBoard();
         InitDiscord();
+        InitPtt();
+        InitListen();
+        InitClipWarn();
 
         // presets
         BuildPresets();
@@ -220,6 +223,7 @@ public partial class MainWindow : Window
 
         ToolTick();
         ExtrasTick();
+        ClipWarnTick();
         DuckTick();
         if (_tick % 60 == 41) MidnightTick();
     }
@@ -228,6 +232,7 @@ public partial class MainWindow : Window
     {
         if (_strip >= _vm.HardwareStrips) _strip = 0;
         Audio.Ducker.RestoreAfterCrash(_vm);
+        ReapplyPtt();
         _fx.Stop(); // a fresh Voicemeeter session needs a fresh registration
         SyncFxEngine();
         PushFxParams();
@@ -596,6 +601,7 @@ public partial class MainWindow : Window
         e.Handled = true;
 
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (HandlePttCaptureKey(key)) return;
         switch (key)
         {
             case Key.LeftCtrl: case Key.RightCtrl: case Key.LeftAlt: case Key.RightAlt:
@@ -1084,6 +1090,9 @@ public partial class MainWindow : Window
         if (_settings.StreamsNoVoices && _vm.IsConnected && _vm.Type != VmType.Standard)
             _vm.Set($"Strip[{_vm.HardwareStrips + 1}].B2", 0);
         if (_hwnd != IntPtr.Zero) UnregisterHotKey(_hwnd, HotkeyId);
+        // push-to-talk lives in this program: don't leave the mic muted in Voicemeeter after we're gone
+        if (_settings.PttVk != 0) { _pttTimer?.Stop(); SetPttMute(false); }
+        StopListen();
         _settings.Flush();
         _toast?.Close();
         _micWatcher?.Dispose();

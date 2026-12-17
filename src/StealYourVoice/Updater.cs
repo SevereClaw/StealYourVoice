@@ -70,7 +70,7 @@ public sealed class Updater
             if (Normalize(latest) <= Normalize(Current)) return false;
 
             // prefer the zip: the exe inside is the same, but the download is less than half the size
-            string? url = null, zipUrl = null;
+            string? url = null, zipUrl = null, hash = null, zipHash = null;
             long size = 0, zipSize = 0;
             foreach (var a in root.GetProperty("assets").EnumerateArray())
             {
@@ -79,11 +79,13 @@ public sealed class Updater
                 {
                     url = a.GetProperty("browser_download_url").GetString();
                     size = a.GetProperty("size").GetInt64();
+                    hash = Sha256Of(a);
                 }
                 else if (name == ZipName)
                 {
                     zipUrl = a.GetProperty("browser_download_url").GetString();
                     zipSize = a.GetProperty("size").GetInt64();
+                    zipHash = Sha256Of(a);
                 }
             }
             if (url == null && zipUrl == null) return false;
@@ -92,6 +94,7 @@ public sealed class Updater
             bool viaZip = zipUrl != null;
             var file = viaZip ? ExePath + ".new.zip" : target;
             long expect = viaZip ? zipSize : size;
+            string? expectHash = viaZip ? zipHash : hash;
 
             using (var resp = await Http.GetAsync(viaZip ? zipUrl : url, HttpCompletionOption.ResponseHeadersRead))
             {
@@ -115,6 +118,21 @@ public sealed class Updater
                 File.Delete(file);
                 return false;
             }
+
+            // GitHub computes a SHA-256 of every release file: the download must match it byte for byte
+            if (expectHash != null)
+            {
+                string got;
+                await using (var fs = File.OpenRead(file))
+                    got = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(fs)).ToLowerInvariant();
+                if (got != expectHash)
+                {
+                    Log.Warn($"обновление v{latest}: SHA-256 не совпал (ждал {expectHash}, получил {got}), файл удалён");
+                    File.Delete(file);
+                    return false;
+                }
+            }
+            else Log.Warn($"обновление v{latest}: у релиза нет SHA-256, проверяю только размер");
 
             if (viaZip)
             {
@@ -171,6 +189,16 @@ public sealed class Updater
             Log.Error("не удалось установить обновление", ex);
             return false;
         }
+    }
+
+    /// <summary>The asset's "digest" field ("sha256:abc…") → lowercase hex, or null if GitHub didn't give one.</summary>
+    private static string? Sha256Of(JsonElement asset)
+    {
+        if (!asset.TryGetProperty("digest", out var d) || d.ValueKind != JsonValueKind.String) return null;
+        var v = d.GetString() ?? "";
+        if (!v.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)) return null;
+        var hex = v[7..].Trim().ToLowerInvariant();
+        return hex.Length == 64 ? hex : null;
     }
 
     /// <summary>Release body → plain lines for a tooltip: no headings marks, "- " becomes "• ", no auto-generated footer.</summary>

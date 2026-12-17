@@ -96,6 +96,10 @@ public sealed class Settings
 
     /// <summary>Warn when two microphones are heard in Discord / the recording at the same time.</summary>
     public bool TwoMicWarn { get; set; } = true;
+    /// <summary>Push-to-talk key (virtual key; 4/5/6 = middle / 4th / 5th mouse button). 0 = off.</summary>
+    public int PttVk { get; set; }
+    /// <summary>Warn over the game when the mic clips (hardware input overload).</summary>
+    public bool ClipWarn { get; set; } = true;
 
     // voice changer
     public bool FxOn { get; set; }

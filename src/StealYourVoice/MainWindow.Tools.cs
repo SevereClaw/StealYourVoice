@@ -12,7 +12,7 @@ namespace StealYourVoice;
 /// <summary>Auto-calibration and diagnostics.</summary>
 public partial class MainWindow
 {
-    private enum ToolMode { None, Calib, Diag, Info }
+    private enum ToolMode { None, Calib, Diag, Info, Listen }
     private enum Phase { Idle, Silence, Speech }
 
     private const double SilenceSeconds = 3;
@@ -430,7 +430,7 @@ public partial class MainWindow
     /// <summary>Show a message in the tool panel. Does nothing while calibration or diagnostics is running.</summary>
     private void ShowInfo(string title, string step, string sub, string body, Sev sev = Sev.Info)
     {
-        if (_toolMode is ToolMode.Calib or ToolMode.Diag) return;
+        if (_toolMode is ToolMode.Calib or ToolMode.Diag or ToolMode.Listen) return;
         OpenTool(ToolMode.Info, title);
         ToolButtons.Children.Clear();
         ToolMeter.Visibility = Visibility.Collapsed;

@@ -62,6 +62,8 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <c:SlashToggle x:Name="CalibBtn" Text="АВТОНАСТРОЙКА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="-1.5"
                                    Hint="3 секунды тишины + 5 секунд голоса — и программа сама выставит громкость, шумодав и компрессор" />
+                    <c:SlashToggle x:Name="ListenBtn" Text="ПОСЛУШАТЬ СЕБЯ" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="-0.5"
+                                   Hint="Запишу 5 секунд того, что слышат в Discord и записи (шина B1), и проиграю тебе в наушники" />
                     <c:SlashToggle x:Name="DiagBtn" Text="ДИАГНОСТИКА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="1"
                                    Hint="Найти типичные проблемы со звуком и микрофоном" />
                 </StackPanel>
@@ -422,6 +424,8 @@
                             <WrapPanel>
                                 <c:SlashToggle x:Name="HotkeyBtn" IsToggle="False" Text="MUTE НА КЛАВИШЕ: PAUSE" FontSize="12" Height="32"
                                    Hint="Глобальная горячая клавиша вкл/выкл микрофона. Нажми и введи комбинацию. Backspace — убрать, Esc — отмена" />
+                                <c:SlashToggle x:Name="PttBtn" IsToggle="False" Text="НАЖМИ И ГОВОРИ: ВЫКЛ" FontSize="12" Height="32" Tilt="-0.5"
+                                   Hint="Push-to-talk: микрофон включён, только пока держишь клавишу или кнопку мыши 4/5 — сразу для Discord, игр и записи. Нажми и выбери клавишу. Backspace — выключить, Esc — отмена" />
                                 <c:SlashToggle x:Name="VolKeysT" Text="КЛАВИШИ ГРОМКОСТИ" FontSize="12" Height="32" Tilt="1"
                                    Hint="Клавиши громкости на клавиатуре (тише / громче / без звука) управляют громкостью наушников в Voicemeeter. Работает, пока звук Windows идёт через Voicemeeter" />
                             </WrapPanel>
@@ -433,6 +437,8 @@
                                    Hint="Показывать «MIC OFF / MIC ON» поверх экрана при переключении" />
                                 <c:SlashToggle x:Name="NotifyScreenBtn" IsToggle="False" Text="УВЕДОМЛЕНИЯ: ОСНОВНОЙ МОНИТОР" FontSize="12" Height="32" Tilt="0.5"
                                Hint="На каком мониторе появляются баннеры, MIC OFF и громкость. Каждое нажатие — следующий монитор, на нём сразу покажется проверочный баннер" />
+                                <c:SlashToggle x:Name="ClipWarnT" Text="ПЕРЕГРУЗ — ПРЕДУПРЕДИТЬ" FontSize="12" Height="32" Tilt="0.5"
+                               Hint="Если микрофон хрипит от перегруза (слишком большой GAIN на звуковой карте или громкость в панели), поверх игры появится плашка" />
                                 <c:SlashToggle x:Name="TwoMicT" Text="ДВА МИКРОФОНА — ПРЕДУПРЕДИТЬ" FontSize="12" Height="32" Tilt="-1"
                                Hint="Если в Discord / запись одновременно идёт голос с двух микрофонов (двух входов Voicemeeter), появится предупреждение" />
                             </WrapPanel>
