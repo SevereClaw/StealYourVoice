@@ -217,8 +217,9 @@ public partial class MainWindow
         }
 
         // where Windows plays our own sounds (interface, radio click): which Voicemeeter input that is, if any
-        var defOut = WindowsAudioChecks.DefaultOutputName();
-        int defStrip = VirtualStripOf(defOut);
+        string? ownOut = DefaultOutputName();
+        if (ownOut.Length == 0) ownOut = null;
+        int defStrip = VirtualStripOf(ownOut);
 
         // computer sound leaking into B1 = Discord hears your PC (and friends hear themselves)
         int virtualCount = _vm.Type switch { VmType.Standard => 1, VmType.Banana => 2, _ => 3 };
@@ -234,7 +235,7 @@ public partial class MainWindow
                 "УБРАТЬ ИЗ B1", () => _vm.Set($"Strip[{idx}].B1", 0));
         }
 
-        CheckOwnSounds(defOut, defStrip, Count);
+        CheckOwnSounds(ownOut, defStrip, Count);
 
         if (_vm.Type != VmType.Standard &&
             _vm.Get($"Strip[{_vm.HardwareStrips}].B2") >= 0.5f && _vm.Get(S("B2")) < 0.5f)
