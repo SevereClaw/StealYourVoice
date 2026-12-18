@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Runtime.InteropServices;
 using StealYourVoice.Audio;
 
 namespace StealYourVoice;
@@ -22,6 +23,21 @@ public partial class MainWindow
     private DateTime _gameVolLast = DateTime.MinValue;
     private string? _gameVolLastProc;
     private bool _gameKnobOn;
+
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+
+    /// <summary>
+    /// Windows opens Start when Win goes down and up with no other key in between — and the knob's key
+    /// never reaches Windows, we take it. So press an unused key (vk 0xE8, unassigned) under the held Win:
+    /// Windows then counts it as a Win-combo and keeps Start closed. Nothing else reacts to that key.
+    /// </summary>
+    private static void MaskWinRelease()
+    {
+        const uint KEYEVENTF_KEYUP = 0x0002;
+        keybd_event(0xE8, 0, 0, UIntPtr.Zero);
+        keybd_event(0xE8, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+    }
 
     private void InitGameVolume()
     {
@@ -61,6 +77,7 @@ public partial class MainWindow
     private bool OnGameVolumeKey(int id)
     {
         if (id != GameVolUpId && id != GameVolDownId && id != GameVolMuteId) return false;
+        MaskWinRelease(); // otherwise letting go of Win opens the Start menu
 
         // while the knob keeps turning, stay on the same program (and don't re-scan the mixer every click)
         bool rolling = (DateTime.Now - _gameVolLast).TotalSeconds < 1.5 && _gameVolTarget != null;
