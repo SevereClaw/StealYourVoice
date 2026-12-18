@@ -96,6 +96,9 @@ public partial class MainWindow : Window
         InitBoard();
         InitDiscord();
         InitPtt();
+        InitAway();
+        InitEarGuard();
+        InitRecord();
         InitListen();
         InitClipWarn();
 
@@ -228,6 +231,8 @@ public partial class MainWindow : Window
         ToolTick();
         ExtrasTick();
         ClipWarnTick();
+        AwayTick();
+        RecordTick();
         DuckTick();
         if (_tick % 60 == 41) MidnightTick();
     }
@@ -237,6 +242,7 @@ public partial class MainWindow : Window
         if (_strip >= _vm.HardwareStrips) _strip = 0;
         Audio.Ducker.RestoreAfterCrash(_vm);
         ReapplyPtt();
+        ApplyEarGuard();
         _fx.Stop(); // a fresh Voicemeeter session needs a fresh registration
         SyncFxEngine();
         PushFxParams();
@@ -1006,6 +1012,8 @@ public partial class MainWindow : Window
         menu.Items.Add(_trayMute);
         _trayPtt = new System.Windows.Forms.ToolStripMenuItem("Нажми и говори", null, (_, _) => TogglePttMode());
         menu.Items.Add(_trayPtt);
+        _trayRec = new System.Windows.Forms.ToolStripMenuItem("Записывать разговор", null, (_, _) => ToggleRecording());
+        menu.Items.Add(_trayRec);
         menu.Items.Add("Открыть Voicemeeter", null, (_, _) => _vm.Script("Command.Show=1;"));
         menu.Items.Add("Папка со своими звуками", null, (_, _) =>
         {
@@ -1111,6 +1119,8 @@ public partial class MainWindow : Window
         // push-to-talk lives in this program: don't leave the mic muted in Voicemeeter after we're gone
         if (PttActive) { _pttTimer?.Stop(); SetPttMute(false); }
         StopListen();
+        StopRecording(exiting: true);
+        StopAway();
         StopFriendsGrab();
         _settings.Flush();
         _toast?.Close();

@@ -62,6 +62,8 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <c:SlashToggle x:Name="CalibBtn" Text="АВТОНАСТРОЙКА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="-1.5"
                                    Hint="3 секунды тишины + 5 секунд голоса — и программа сама выставит громкость, шумодав и компрессор" />
+                    <c:SlashToggle x:Name="RecBtn" Text="● ЗАПИСЬ РАЗГОВОРА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="1"
+                                   Hint="Записать весь разговор в один MP3: твой голос (как его слышат друзья) + друзья из Discord. Ещё раз нажми — остановить и сохранить. Файлы — в «Музыка\Steal Your Voice\дата». ПКМ — открыть папку. Предупреди друзей, что пишешь" />
                     <c:SlashToggle x:Name="ListenBtn" Text="ПОСЛУШАТЬ СЕБЯ" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="-0.5"
                                    Hint="Запишу 5 секунд того, что слышат в Discord и записи (шина B1), и проиграю тебе в наушники" />
                     <c:SlashToggle x:Name="DiagBtn" Text="ДИАГНОСТИКА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="1"
@@ -390,6 +392,8 @@
                                                Hint="Звук Discord (демки) идёт в запись через B2, но пока кто-то из друзей говорит, панель вырезает Discord из записи. Нужно подключение «ДРУЗЬЯ». В программе записи: микрофон = Voicemeeter Out B2" />
                                 <c:SlashToggle x:Name="CaptionsT" Text="СУБТИТРЫ CYBERCALL" FontSize="12" Height="32" Tilt="0.5"
                                                Hint="Отдать отдельную шину (B2, на Potato — B3) только под голоса друзей: CyberCall слышит их для субтитров, а ShadowPlay и Discord — нет" />
+                                <c:SlashToggle x:Name="EarGuardBtn" IsToggle="False" Text="ЗАЩИТА УШЕЙ: ВЫКЛ" FontSize="12" Height="32" Tilt="0.5"
+                                               Hint="Ограничитель громкости на входе Discord: друг заорал или включил громкий звук — в наушники придёт не громче выбранного порога, обычная речь не меняется. Каждое нажатие — следующий уровень: мягко / средне / сильно / выкл. Нужен Voicemeeter Banana или Potato" />
                                 <c:SlashToggle x:Name="DuckFriendsT" Text="ИГРА ТИШЕ ПОД ДРУЗЕЙ" FontSize="12" Height="32" Tilt="-1"
                                                Hint="Когда говорят друзья в Discord, игра стихает (на столько же, сколько в «НА СКОЛЬКО»)" />
                             </WrapPanel>
@@ -434,6 +438,10 @@
                                    Hint="Глобальная клавиша: переключает «нажми и говори» ⇄ «микрофон всегда включён», не заходя в настройки. Нажми и введи комбинацию. Backspace — убрать, Esc — отмена" />
                                 <c:SlashToggle x:Name="PttClickT" Text="ЩЕЛЧОК РАЦИИ" FontSize="12" Height="32" Tilt="-0.5"
                                    Hint="Тихий щелчок тебе в наушники, когда «нажми и говори» открывает и закрывает микрофон — как у рации. Звук можно заменить своим: ptt-on.wav и ptt-off.wav в %AppData%\StealYourVoice\sounds\" />
+                                <c:SlashToggle x:Name="AwayLockT" Text="WIN+L — ВЫКЛ. МИКРОФОН" FontSize="12" Height="32" Tilt="1"
+                                   Hint="Заблокировал компьютер (Win+L) — микрофон выключается, разблокировал — включается обратно. Друзья не слышат, что происходит в комнате" />
+                                <c:SlashToggle x:Name="AwayIdleBtn" IsToggle="False" Text="НЕ У КОМПА 10 МИН — ВЫКЛ. МИКРОФОН" FontSize="12" Height="32" Tilt="-1"
+                                   Hint="Если столько минут никто не трогал мышь и клавиатуру и не говорил в микрофон — микрофон выключится. Вернёшься (шевельнёшь мышь или заговоришь) — включится сам. Каждое нажатие — 5 / 10 / 15 / 30 мин / не следить" />
                                 <c:SlashToggle x:Name="VolKeysT" Text="КЛАВИШИ ГРОМКОСТИ" FontSize="12" Height="32" Tilt="1"
                                    Hint="Клавиши громкости на клавиатуре (тише / громче / без звука) управляют громкостью наушников в Voicemeeter. Работает, пока звук Windows идёт через Voicemeeter" />
                             </WrapPanel>

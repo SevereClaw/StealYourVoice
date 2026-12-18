@@ -105,6 +105,14 @@ public sealed class Settings
     public bool PttOn { get; set; } = true;
     /// <summary>Quiet radio click in your own headphones when push-to-talk opens and closes the mic.</summary>
     public bool PttClick { get; set; } = true;
+    /// <summary>Switch the mic off while Windows is locked (Win+L).</summary>
+    public bool AwayOnLock { get; set; } = true;
+    /// <summary>Minutes without mouse, keyboard and voice before the mic switches off. 0 = don't watch.</summary>
+    public int AwayIdleMin { get; set; } = 10;
+    /// <summary>«Защита ушей»: limiter ceiling on the Discord input (AUX) in dB. 0 = off.</summary>
+    public int EarGuardDb { get; set; }
+    /// <summary>What Voicemeeter's AUX limit was before we set ours (given back when switched off).</summary>
+    public float? EarGuardPrev { get; set; }
     /// <summary>Global hotkey that switches between push-to-talk and an always-open mic. 0 = none.</summary>
     public int PttToggleVk { get; set; }
     public int PttToggleMods { get; set; }
