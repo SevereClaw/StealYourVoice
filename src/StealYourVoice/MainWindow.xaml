@@ -120,11 +120,11 @@
                             <c:SlashToggle x:Name="MuteT" Text="MUTE" Tilt="-2" Hint="Выключить микрофон" />
                             <c:SlashToggle x:Name="A1T" Text="СЛЫШАТЬ СЕБЯ" Hint="Шина A1 — голос в наушники" />
                             <c:SlashToggle x:Name="B1T" Text="В ЗАПИСЬ" Tilt="1.5" Hint="Шина B1 — голос уходит в ShadowPlay / Discord" />
-                            <c:SlashToggle x:Name="DenoiseT" Text="ИИ-ШУМОДАВ" Tilt="-1"
-                               Hint="Нейросеть RNNoise убирает из микрофона клавиатуру, вентиляторы, гул и шум улицы, а голос оставляет. В отличие от ШУМОДАВА, режет шум и пока ты говоришь. Голос задерживается на 10 мс. Нужна частота 48 кГц в Voicemeeter" />
                         </WrapPanel>
 
-                        <Grid Margin="0,8,0,0">
+                        <!-- two groups: what gets removed (ЧИСТОТА) and how the voice sounds (ЗВУЧАНИЕ);
+                             values read as words (ВЫКЛ / МЯГКО / СРЕДНЕ / СИЛЬНО), the number shows under the mouse -->
+                        <Grid Margin="0,4,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="24" />
@@ -132,26 +132,29 @@
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="12" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="12" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-                            <c:SlashSlider x:Name="GainS" Grid.Row="0" Grid.Column="0" Label="ГРОМКОСТЬ"
-                                           Minimum="-60" Maximum="12" Default="0" Step="0.5" Unit=" dB"
+                            <TextBlock Grid.Row="0" Grid.ColumnSpan="3" Style="{StaticResource SubHeader}" FontSize="15" Margin="2,4,0,2" Text="ЧИСТОТА" />
+                            <c:SlashSlider x:Name="GateS" Grid.Row="1" Grid.Column="0" Label="ШУМОДАВ"
+                                           Minimum="0" Maximum="10" Default="0" Step="0.5"
+                                           Hint="Gate: закрывает микрофон в паузах, чтобы между фразами не было слышно фон. Начни с «СРЕДНЕ» (3–4). Двойной клик — выключить" />
+                            <c:SlashSlider x:Name="DenoiseS" Grid.Row="1" Grid.Column="2" Label="ИИ-ШУМОДАВ" Switchable="True" IsOn="False"
+                                           Minimum="0" Maximum="100" Default="100" Step="5"
+                                           Hint="Нейросеть убирает клавиатуру, вентиляторы, гул и шум улицы даже пока ты говоришь, голос оставляет (задержка 10 мс, нужно 48 кГц в Voicemeeter). Клик по подписи — включить / выключить. 100 % — убрать всё, 60–80 % — голос естественнее. Двойной клик по полоске — 100 %" />
+                            <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource SubHeader}" FontSize="15" Margin="2,10,0,2" Text="ЗВУЧАНИЕ" />
+                            <c:SlashSlider x:Name="GainS" Grid.Row="3" Grid.Column="0" Label="ГРОМКОСТЬ"
+                                           Minimum="-60" Maximum="12" Default="0" Step="0.5"
                                            Hint="Громкость микрофона. Двойной клик — 0 dB" />
-                            <c:SlashSlider x:Name="GateS" Grid.Row="0" Grid.Column="2" Label="ШУМОДАВ"
+                            <c:SlashSlider x:Name="CompS" Grid.Row="3" Grid.Column="2" Label="КОМПРЕССОР"
                                            Minimum="0" Maximum="10" Default="0" Step="0.5"
-                                           Hint="Gate: глушит фон в паузах. Начни с 3–4" />
-                            <c:SlashSlider x:Name="CompS" Grid.Row="2" Grid.Column="0" Label="КОМПРЕССОР"
-                                           Minimum="0" Maximum="10" Default="0" Step="0.5"
-                                           Hint="Выравнивает громкость: тихое громче, крик тише. 4–5 — норм" />
-                            <c:SlashSlider x:Name="ToneS" Grid.Row="2" Grid.Column="2" Label="ТЕМБР"
+                                           Hint="Выравнивает громкость: тихое громче, крик тише. «СРЕДНЕ» (4–5) — норм. Двойной клик — выключить" />
+                            <c:SlashSlider x:Name="ToneS" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="3" Label="ТЕМБР"
                                            Minimum="-5" Maximum="5" Default="0" Step="0.5"
-                                           Bipolar="True" Hint="Влево — теплее, вправо — ярче и разборчивее" />
-                            <c:SlashSlider x:Name="DenoiseS" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Label="ИИ-ШУМОДАВ"
-                                           Minimum="0" Maximum="100" Default="100" Step="5" Unit="%" Decimals="0"
-                                           Hint="Сколько шума убирает ИИ-шумодав. 100 % — всё, что сможет. 60–80 % — голос звучит естественнее, фон остаётся еле слышным. Двойной клик — 100 %. Сдвинул — шумодав включится" />
+                                           Bipolar="True" Hint="Влево — теплее и глуше, вправо — ярче и разборчивее. Двойной клик — ровно" />
                         </Grid>
 
                         

@@ -64,6 +64,7 @@ public partial class MainWindow : Window
         LaunchBtn.Click += _ => { OfflineText.Text = "Запускаю Voicemeeter..."; _vm.Launch(); };
 
         // mic strip
+        InitMicSliderText();
         GainS.ValueChanged += v => _vm.Set(S("Gain"), (float)v);
         GateS.ValueChanged += v => _vm.Set(S("Gate"), (float)v);
         CompS.ValueChanged += v => _vm.Set(S("Comp"), (float)v);

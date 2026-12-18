@@ -6,27 +6,28 @@ namespace StealYourVoice;
 /// <summary>
 /// AI noise removal on the mic (RNNoise), inserted through the same Voicemeeter callback as the voice effects,
 /// before them. Unlike the gate (which only closes in silence) it also cleans the noise under the voice.
+/// Its control is one slider: the label tag switches it on / off, the bar sets the strength.
 /// </summary>
 public partial class MainWindow
 {
     private void InitDenoise()
     {
         DenoiseS.Value = Math.Round(_settings.DenoiseMix * 100);
+        DenoiseS.Format = (v, _) => $"{v:0}%";
         if (!Denoiser.Available)
         {
             _settings.Denoise = false;
-            DenoiseT.IsChecked = false;
-            DenoiseT.IsEnabled = false;
-            DenoiseT.Hint = "ИИ-шумодав не запустился: не загрузился rnnoise.dll (подробности в журнале). Переустанови программу из Releases";
-            DenoiseT.ToolTip = DenoiseT.Hint;
-            System.Windows.Controls.ToolTipService.SetShowOnDisabled(DenoiseT, true);
-            DenoiseS.Visibility = System.Windows.Visibility.Collapsed;
+            DenoiseS.IsOn = false;
+            DenoiseS.IsEnabled = false;
+            DenoiseS.Opacity = 0.45;
+            DenoiseS.Hint = "ИИ-шумодав не запустился: не загрузился rnnoise.dll (подробности в журнале). Переустанови программу из Releases";
+            DenoiseS.ToolTip = DenoiseS.Hint;
+            System.Windows.Controls.ToolTipService.SetShowOnDisabled(DenoiseS, true);
             return;
         }
 
-        DenoiseT.IsChecked = _settings.Denoise;
-        DimDenoiseSlider();
-        DenoiseT.Click += t => SetDenoise(t.IsChecked);
+        DenoiseS.IsOn = _settings.Denoise;
+        DenoiseS.Switched += on => SetDenoise(on);
         DenoiseS.ValueChanged += v =>
         {
             _settings.DenoiseMix = (float)(v / 100);
@@ -44,10 +45,9 @@ public partial class MainWindow
     {
         _settings.Denoise = on;
         _settings.Save();
-        DenoiseT.IsChecked = on;
+        DenoiseS.IsOn = on;
         SyncFxEngine();
         PushFxParams();
-        DimDenoiseSlider();
         if (!on) { StatusText.Text = "ИИ-ШУМОДАВ ВЫКЛЮЧЕН"; return; }
         if (!_settings.Denoise) return; // Voicemeeter refused the insert: SyncFxEngine already said why
         StatusText.Text = _fx.Registered && !_fx.DenoiseRateOk
@@ -66,12 +66,27 @@ public partial class MainWindow
         }
         _settings.Denoise = on;
         _settings.Save();
-        DenoiseT.IsChecked = on;
+        DenoiseS.IsOn = on;
         SyncFxEngine();
         PushFxParams();
-        DimDenoiseSlider();
     }
 
-    /// <summary>Off = the slider is see-through (still works: moving it switches the network on).</summary>
-    private void DimDenoiseSlider() => DenoiseS.Opacity = _settings.Denoise ? 1 : 0.45;
+    // ── words instead of bare 0–10 numbers on the mic sliders ──
+
+    /// <summary>Voicemeeter's 0–10 knobs (gate, compressor) as words; the number shows while adjusting.</summary>
+    private static string Amount(double v, bool detailed)
+    {
+        string word = v <= 0.01 ? "ВЫКЛ" : v <= 3 ? "МЯГКО" : v <= 6 ? "СРЕДНЕ" : "СИЛЬНО";
+        return detailed && v > 0.01 ? $"{word} {v:0.#}" : word;
+    }
+
+    private void InitMicSliderText()
+    {
+        GateS.Format = Amount;
+        CompS.Format = Amount;
+        GainS.Format = (v, _) => Math.Abs(v) < 0.05 ? "0 dB" : $"{(v > 0 ? "+" : "−")}{Math.Abs(v):0.#} dB";
+        ToneS.Format = (v, detailed) =>
+            Math.Abs(v) < 0.05 ? "РОВНО"
+            : (v < 0 ? "ТЕПЛЕЕ" : "ЯРЧЕ") + (detailed ? $" {Math.Abs(v):0.#}" : "");
+    }
 }

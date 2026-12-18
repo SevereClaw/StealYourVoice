@@ -342,7 +342,7 @@ public partial class MainWindow
                 _settings.FxOn = false;
                 FxOnT.IsChecked = false;
                 _settings.Denoise = false;
-                DenoiseT.IsChecked = false;
+                DenoiseS.IsOn = false;
                 _fx.Clip = null;
                 StatusText.Text = _fx.LastError.ToUpperInvariant();
             }

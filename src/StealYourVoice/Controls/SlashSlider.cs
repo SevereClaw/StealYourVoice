@@ -23,6 +23,27 @@ public class SlashSlider : FrameworkElement
     public int Decimals { get; set; } = 1;
     public string Hint { get; set; } = "";
 
+    /// <summary>
+    /// Own text for the value: (value, detailed). detailed = under the mouse or while dragging, so words like
+    /// «СРЕДНЕ» can show their number when you actually adjust. null = the plain number with Decimals + Unit.
+    /// </summary>
+    public Func<double, bool, string>? Format { get; set; }
+
+    /// <summary>The label tag is also an on/off switch (● on, ○ off); off = grey bar and «ВЫКЛ».</summary>
+    public bool Switchable { get; set; }
+
+    private bool _isOn = true;
+    public bool IsOn
+    {
+        get => _isOn;
+        set { if (_isOn == value) return; _isOn = value; InvalidateVisual(); }
+    }
+
+    /// <summary>Raised when the user clicks the label tag of a Switchable slider (with the new state).</summary>
+    public event Action<bool>? Switched;
+
+    private double _tagWidth; // for the click test on the label tag
+
     /// <summary>Fill from the centre (for -x..+x controls like tone).</summary>
     public bool Bipolar { get; set; }
 
@@ -74,6 +95,15 @@ public class SlashSlider : FrameworkElement
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
+        var at = e.GetPosition(this);
+        if (Switchable && at.Y < BarTop && at.X < _tagWidth + 6)
+        {
+            IsOn = !IsOn;
+            Sfx.Play(IsOn ? "confirm" : "cancel");
+            Switched?.Invoke(IsOn);
+            e.Handled = true;
+            return;
+        }
         if (e.ClickCount == 2) { SetFromUser(Default); e.Handled = true; return; }
         IsDragging = true;
         CaptureMouse();
@@ -111,16 +141,21 @@ public class SlashSlider : FrameworkElement
 
         // Label tag: white slanted plate with black text
         // Fit label tag + value into the width: shrink the value first, then the label
-        var valStr = _value.ToString("F" + Decimals) + Unit;
+        bool detailed = _hover || IsDragging;
+        var valStr = Switchable && !_isOn ? "ВЫКЛ"
+            : Format != null ? Format(_value, detailed)
+            : _value.ToString("F" + Decimals) + Unit;
+        var labelText = Switchable ? (_isOn ? "● " : "○ ") + Label : Label;
         double valueSize = 22, labelSize = 13;
-        var label = P5.Text(this, Label, P5.HeavyItalic, labelSize, P5.Black);
-        var val = P5.Text(this, valStr, P5.Impact, valueSize, P5.White);
+        var label = P5.Text(this, labelText, P5.HeavyItalic, labelSize, P5.Black);
+        var val = P5.Text(this, valStr, P5.Impact, valueSize, Switchable && !_isOn ? P5.Grey : P5.White);
         while (label.Width + 26 + val.Width + 12 > w && valueSize > 14)
             val = P5.Text(this, valStr, P5.Impact, --valueSize, P5.White);
         while (label.Width + 26 + val.Width + 12 > w && labelSize > 9)
-            label = P5.Text(this, Label, P5.HeavyItalic, --labelSize, P5.Black);
+            label = P5.Text(this, labelText, P5.HeavyItalic, --labelSize, P5.Black);
 
         var tag = new Rect(0, 2, label.Width + 26, 20);
+        _tagWidth = tag.Width;
         dc.DrawGeometry(_hover ? P5.Red : P5.White, null, P5.Slant(tag, 8));
         if (_hover) label.SetForegroundBrush(P5.White);
         dc.DrawText(label, new Point(12, 2 + (20 - label.Height) / 2));
@@ -151,7 +186,7 @@ public class SlashSlider : FrameworkElement
         else if (fillW > Slant + 1)
         {
             var inner = new Rect(r.Left + 3, r.Top + 3, Math.Max(fillW - 6, 1), r.Height - 6);
-            dc.DrawGeometry(P5.Red, null, P5.Slant(inner, Slant - 2));
+            dc.DrawGeometry(Switchable && !_isOn ? P5.Grey : P5.Red, null, P5.Slant(inner, Slant - 2));
         }
 
         // Thumb: a white jagged slash
