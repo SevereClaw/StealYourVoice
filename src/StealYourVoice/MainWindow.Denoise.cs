@@ -25,6 +25,7 @@ public partial class MainWindow
         }
 
         DenoiseT.IsChecked = _settings.Denoise;
+        DimDenoiseSlider();
         DenoiseT.Click += t => SetDenoise(t.IsChecked);
         DenoiseS.ValueChanged += v =>
         {
@@ -46,6 +47,7 @@ public partial class MainWindow
         DenoiseT.IsChecked = on;
         SyncFxEngine();
         PushFxParams();
+        DimDenoiseSlider();
         if (!on) { StatusText.Text = "ИИ-ШУМОДАВ ВЫКЛЮЧЕН"; return; }
         if (!_settings.Denoise) return; // Voicemeeter refused the insert: SyncFxEngine already said why
         StatusText.Text = _fx.Registered && !_fx.DenoiseRateOk
@@ -67,5 +69,9 @@ public partial class MainWindow
         DenoiseT.IsChecked = on;
         SyncFxEngine();
         PushFxParams();
+        DimDenoiseSlider();
     }
+
+    /// <summary>Off = the slider is see-through (still works: moving it switches the network on).</summary>
+    private void DimDenoiseSlider() => DenoiseS.Opacity = _settings.Denoise ? 1 : 0.45;
 }

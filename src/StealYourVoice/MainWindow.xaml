@@ -149,8 +149,8 @@
                             <c:SlashSlider x:Name="ToneS" Grid.Row="2" Grid.Column="2" Label="ТЕМБР"
                                            Minimum="-5" Maximum="5" Default="0" Step="0.5"
                                            Bipolar="True" Hint="Влево — теплее, вправо — ярче и разборчивее" />
-                            <c:SlashSlider x:Name="DenoiseS" Grid.Row="4" Grid.Column="0" Label="СИЛА ИИ-ШУМОДАВА"
-                                           Minimum="0" Maximum="100" Default="100" Step="5" Unit=" %"
+                            <c:SlashSlider x:Name="DenoiseS" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Label="ИИ-ШУМОДАВ"
+                                           Minimum="0" Maximum="100" Default="100" Step="5" Unit="%" Decimals="0"
                                            Hint="Сколько шума убирает ИИ-шумодав. 100 % — всё, что сможет. 60–80 % — голос звучит естественнее, фон остаётся еле слышным. Двойной клик — 100 %. Сдвинул — шумодав включится" />
                         </Grid>
 
