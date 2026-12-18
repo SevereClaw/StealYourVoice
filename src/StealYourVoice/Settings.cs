@@ -105,6 +105,10 @@ public sealed class Settings
     public bool PttOn { get; set; } = true;
     /// <summary>Quiet radio click in your own headphones when push-to-talk opens and closes the mic.</summary>
     public bool PttClick { get; set; } = true;
+    /// <summary>Push-to-talk: how long the key must be held before the mic opens (ms). A shorter tap does nothing.</summary>
+    public int PttOnDelayMs { get; set; }
+    /// <summary>Push-to-talk: how long the mic stays open after the key is let go (ms), so the last word isn't cut.</summary>
+    public int PttOffDelayMs { get; set; } = 250;
     /// <summary>Switch the mic off while Windows is locked (Win+L).</summary>
     public bool AwayOnLock { get; set; } = true;
     /// <summary>Minutes without mouse, keyboard and voice before the mic switches off. 0 = don't watch.</summary>

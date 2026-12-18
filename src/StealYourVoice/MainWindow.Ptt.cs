@@ -15,10 +15,10 @@ public partial class MainWindow
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int vk);
 
-    private const int PttTailMs = 250;          // keep the mic open a moment after release: the last syllable isn't cut
     private DispatcherTimer? _pttTimer;
     private bool _pttOpen;
     private DateTime _pttReleasedAt = DateTime.MinValue;
+    private DateTime _pttPressedAt = DateTime.MinValue;
     private bool _capturePtt;
     private bool _capturePttToggle;
     private const int PttToggleHotkeyId = 0x5355;
@@ -29,6 +29,10 @@ public partial class MainWindow
     {
         PttBtn.Click += _ => StartPttCapture();
         PttToggleBtn.Click += _ => StartPttToggleCapture();
+        PttOnDelayS.Value = _settings.PttOnDelayMs;
+        PttOffDelayS.Value = _settings.PttOffDelayMs;
+        PttOnDelayS.ValueChanged += v => { _settings.PttOnDelayMs = (int)Math.Round(v); _settings.Save(); };
+        PttOffDelayS.ValueChanged += v => { _settings.PttOffDelayMs = (int)Math.Round(v); _settings.Save(); };
         PttClickT.IsChecked = _settings.PttClick;
         PttClickT.Click += t =>
         {
@@ -254,17 +258,22 @@ public partial class MainWindow
         if (held)
         {
             _pttReleasedAt = DateTime.MinValue;
-            if (!_pttOpen)
+            if (_pttPressedAt == DateTime.MinValue) _pttPressedAt = now;
+            // on-delay: the key has to stay down this long before the mic opens
+            if (!_pttOpen && (now - _pttPressedAt).TotalMilliseconds >= _settings.PttOnDelayMs)
             {
                 _pttOpen = true;
                 SetPttMute(false);
                 if (_settings.PttClick) Audio.Sfx.PlayAlways("ptt-on");
             }
         }
-        else if (_pttOpen)
+        else
         {
+            _pttPressedAt = DateTime.MinValue; // a tap shorter than the on-delay is forgotten
+            if (!_pttOpen) return;
             if (_pttReleasedAt == DateTime.MinValue) _pttReleasedAt = now;
-            if ((now - _pttReleasedAt).TotalMilliseconds >= PttTailMs)
+            // off-delay: the mic stays open this long after release, so the last word isn't cut
+            if ((now - _pttReleasedAt).TotalMilliseconds >= _settings.PttOffDelayMs)
             {
                 _pttOpen = false;
                 SetPttMute(true);

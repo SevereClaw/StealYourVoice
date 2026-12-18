@@ -445,6 +445,10 @@
                                 <c:SlashToggle x:Name="VolKeysT" Text="КЛАВИШИ ГРОМКОСТИ" FontSize="12" Height="32" Tilt="1"
                                    Hint="Клавиши громкости на клавиатуре (тише / громче / без звука) управляют громкостью наушников в Voicemeeter. Работает, пока звук Windows идёт через Voicemeeter" />
                             </WrapPanel>
+                            <c:SlashSlider x:Name="PttOnDelayS" Label="РАЦИЯ: ЗАДЕРЖКА ВКЛЮЧЕНИЯ" Minimum="0" Maximum="1000" Default="0" Step="10" Unit=" мс" Decimals="0" Margin="0,10,0,0"
+                                           Hint="«Нажми и говори»: сколько держать клавишу, прежде чем микрофон включится. Короткое случайное нажатие (например, той же клавишей в игре) микрофон не откроет. 0 — сразу" />
+                            <c:SlashSlider x:Name="PttOffDelayS" Label="РАЦИЯ: ЗАДЕРЖКА ВЫКЛЮЧЕНИЯ" Minimum="0" Maximum="2000" Default="250" Step="10" Unit=" мс" Decimals="0" Margin="0,8,0,0"
+                                           Hint="«Нажми и говори»: сколько микрофон ещё работает после того, как отпустил клавишу — чтобы не обрезалось последнее слово. 0 — сразу" />
                             <TextBlock Style="{StaticResource SubHeader}" Text="ПОВЕРХ ИГРЫ" Margin="0,14,0,6" />
                             <WrapPanel>
                                 <c:SlashToggle x:Name="OverlayBtn" IsToggle="False" Text="ИНДИКАТОР: ВЫКЛ" FontSize="12" Height="32" Tilt="-1"
