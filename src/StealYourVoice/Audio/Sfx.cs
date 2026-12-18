@@ -154,47 +154,28 @@ public static class Sfx
     }
 
     /// <summary>
-    /// Walkie-talkie click: a tiny key-up tick and a short two-tone chirp — rising when the mic opens,
-    /// falling with a soft squelch hiss when it closes. Kept quiet: it plays on every press.
+    /// Push-to-talk signal: one short, quiet, rounded "bloop" — a pure sine gliding up when the mic opens
+    /// and down when it closes. No noise, no square edges: it plays on every press, so it must not grate.
     /// </summary>
     private static float[] Radio(bool open)
     {
-        var tick = Noise(0.006, 0.5, open ? 11 : 12);
-        double f1 = open ? 1300 : 1900, f2 = open ? 1900 : 1300;
-        var chirp = Concat(Tone(f1, 0.028), Tone(f2, 0.036));
-        var s = Concat(tick, chirp);
-        if (!open)
+        double f0 = open ? 620 : 880, f1 = open ? 880 : 620;
+        const double dur = 0.075;
+        int n = (int)(dur * Rate);
+        var s = new float[n];
+        double phase = 0;
+        for (int i = 0; i < n; i++)
         {
-            // squelch tail: band-limited hiss that fades out
-            var rnd = new Random(5);
-            int n = (int)(0.07 * Rate);
-            var hiss = new float[n];
-            double lp = 0, prev = 0, hp = 0;
-            for (int i = 0; i < n; i++)
-            {
-                double t = (double)i / Rate;
-                lp += 0.35 * ((rnd.NextDouble() * 2 - 1) - lp);
-                hp = 0.9 * (hp + lp - prev); prev = lp;
-                hiss[i] = (float)(hp * Math.Exp(-t * 45) * 0.5);
-            }
-            s = Concat(s, hiss);
+            double x = (double)i / n;                        // 0..1 through the sound
+            double t = (double)i / Rate;
+            double f = f0 + (f1 - f0) * (1 - (1 - x) * (1 - x)); // glide that settles at the end
+            phase += 2 * Math.PI * f / Rate;
+            double attack = Math.Sin(Math.PI / 2 * Math.Min(1, t / 0.008)); // 8 ms soft start
+            double release = 0.5 * (1 + Math.Cos(Math.PI * x));             // smooth fade to zero
+            double v = Math.Sin(phase) + 0.18 * Math.Sin(phase * 0.5);      // a little body underneath
+            s[i] = (float)(v * attack * release);
         }
-        return Normalize(s, 0.11);
-
-        static float[] Tone(double freq, double dur)
-        {
-            int n = (int)(dur * Rate);
-            var t = new float[n];
-            for (int i = 0; i < n; i++)
-            {
-                double x = (double)i / Rate;
-                double ph = Math.Sin(2 * Math.PI * freq * x);
-                double v = Math.Sign(ph) * 0.3 + ph * 0.7;                  // a little square: radio-ish, not harsh
-                double env = Math.Min(1, x * 2000) * Math.Min(1, (dur - x) * 600); // no clicks at the edges
-                t[i] = (float)(v * env);
-            }
-            return t;
-        }
+        return Normalize(s, 0.05);
     }
 
     /// <summary>Round sine note with a soft attack — mellow replacement for the old saw stabs.</summary>
