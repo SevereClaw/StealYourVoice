@@ -15,7 +15,7 @@ public static class Sfx
     public static readonly string Folder =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "StealYourVoice", "sounds");
 
-    public static readonly string[] Names = { "hover", "click", "confirm", "cancel", "whoosh", "tab", "preset" };
+    public static readonly string[] Names = { "hover", "click", "confirm", "cancel", "whoosh", "tab", "preset", "ptt-on", "ptt-off" };
 
     private const int Rate = 44100;
     private static readonly Dictionary<string, SoundPlayer> Players = new();
@@ -60,6 +60,13 @@ public static class Sfx
         try { if (Players.TryGetValue(name, out var p)) p.Play(); } catch { /* ignore */ }
     }
 
+    /// <summary>Play even with interface sounds switched off — for signals that have their own switch (push-to-talk click).</summary>
+    public static void PlayAlways(string name)
+    {
+        if (!_loaded) Load();
+        try { if (Players.TryGetValue(name, out var p)) p.Play(); } catch { /* ignore */ }
+    }
+
     // ───────────────────────── synthesis ─────────────────────────
 
     private static float[] Synth(string name) => name switch
@@ -71,6 +78,8 @@ public static class Sfx
         "preset" => Chime(),
         "whoosh" => Whoosh(0.26),
         "tab" => SoftPluck(),
+        "ptt-on" => Radio(true),
+        "ptt-off" => Radio(false),
         _ => Blip(1000, 0.03, 0.3, false)
     };
 
@@ -142,6 +151,50 @@ public static class Sfx
             s[i] = (float)(hp * env * 2.6);
         }
         return Normalize(s, 0.22);
+    }
+
+    /// <summary>
+    /// Walkie-talkie click: a tiny key-up tick and a short two-tone chirp — rising when the mic opens,
+    /// falling with a soft squelch hiss when it closes. Kept quiet: it plays on every press.
+    /// </summary>
+    private static float[] Radio(bool open)
+    {
+        var tick = Noise(0.006, 0.5, open ? 11 : 12);
+        double f1 = open ? 1300 : 1900, f2 = open ? 1900 : 1300;
+        var chirp = Concat(Tone(f1, 0.028), Tone(f2, 0.036));
+        var s = Concat(tick, chirp);
+        if (!open)
+        {
+            // squelch tail: band-limited hiss that fades out
+            var rnd = new Random(5);
+            int n = (int)(0.07 * Rate);
+            var hiss = new float[n];
+            double lp = 0, prev = 0, hp = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / Rate;
+                lp += 0.35 * ((rnd.NextDouble() * 2 - 1) - lp);
+                hp = 0.9 * (hp + lp - prev); prev = lp;
+                hiss[i] = (float)(hp * Math.Exp(-t * 45) * 0.5);
+            }
+            s = Concat(s, hiss);
+        }
+        return Normalize(s, 0.11);
+
+        static float[] Tone(double freq, double dur)
+        {
+            int n = (int)(dur * Rate);
+            var t = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                double x = (double)i / Rate;
+                double ph = Math.Sin(2 * Math.PI * freq * x);
+                double v = Math.Sign(ph) * 0.3 + ph * 0.7;                  // a little square: radio-ish, not harsh
+                double env = Math.Min(1, x * 2000) * Math.Min(1, (dur - x) * 600); // no clicks at the edges
+                t[i] = (float)(v * env);
+            }
+            return t;
+        }
     }
 
     /// <summary>Round sine note with a soft attack — mellow replacement for the old saw stabs.</summary>

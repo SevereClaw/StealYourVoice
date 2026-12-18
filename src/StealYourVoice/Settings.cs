@@ -103,6 +103,8 @@ public sealed class Settings
     public int PttVk { get; set; }
     /// <summary>Push-to-talk switched on (the key stays remembered while it's off).</summary>
     public bool PttOn { get; set; } = true;
+    /// <summary>Quiet radio click in your own headphones when push-to-talk opens and closes the mic.</summary>
+    public bool PttClick { get; set; } = true;
     /// <summary>Global hotkey that switches between push-to-talk and an always-open mic. 0 = none.</summary>
     public int PttToggleVk { get; set; }
     public int PttToggleMods { get; set; }

@@ -29,6 +29,13 @@ public partial class MainWindow
     {
         PttBtn.Click += _ => StartPttCapture();
         PttToggleBtn.Click += _ => StartPttToggleCapture();
+        PttClickT.IsChecked = _settings.PttClick;
+        PttClickT.Click += t =>
+        {
+            _settings.PttClick = t.IsChecked;
+            _settings.Save();
+            if (t.IsChecked) Audio.Sfx.PlayAlways("ptt-on"); // let them hear what it is
+        };
         PreviewMouseDown += (_, e) =>
         {
             if (!_capturePtt) return;
@@ -226,8 +233,17 @@ public partial class MainWindow
             _pttTimer.Tick += (_, _) => PttTick();
             _pttTimer.Start();
         }
-        _pttOpen = true; // force the first tick to apply the closed state
-        PttTick();
+        ForcePttState();
+    }
+
+    /// <summary>Put the mic straight into the state the key says (mode switched on, Voicemeeter reconnected): no click, no tail.</summary>
+    private void ForcePttState()
+    {
+        if (!_vm.IsConnected) return;
+        bool held = (GetAsyncKeyState(_settings.PttVk) & 0x8000) != 0;
+        _pttOpen = held;
+        _pttReleasedAt = DateTime.MinValue;
+        SetPttMute(!held);
     }
 
     private void PttTick()
@@ -238,7 +254,12 @@ public partial class MainWindow
         if (held)
         {
             _pttReleasedAt = DateTime.MinValue;
-            if (!_pttOpen) { _pttOpen = true; SetPttMute(false); }
+            if (!_pttOpen)
+            {
+                _pttOpen = true;
+                SetPttMute(false);
+                if (_settings.PttClick) Audio.Sfx.PlayAlways("ptt-on");
+            }
         }
         else if (_pttOpen)
         {
@@ -247,6 +268,7 @@ public partial class MainWindow
             {
                 _pttOpen = false;
                 SetPttMute(true);
+                if (_settings.PttClick) Audio.Sfx.PlayAlways("ptt-off");
             }
         }
     }
@@ -255,8 +277,7 @@ public partial class MainWindow
     private void ReapplyPtt()
     {
         if (!PttActive) return;
-        _pttOpen = true;
-        PttTick();
+        ForcePttState();
     }
 
     private void SetPttMute(bool mute)
