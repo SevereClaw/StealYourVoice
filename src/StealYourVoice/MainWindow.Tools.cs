@@ -216,6 +216,10 @@ public partial class MainWindow
                 "ВЫБРАТЬ", () => { CloseTool(); ShowHeadphonesMenu("Выбери наушники"); });
         }
 
+        // where Windows plays our own sounds (interface, radio click): which Voicemeeter input that is, if any
+        var defOut = WindowsAudioChecks.DefaultOutputName();
+        int defStrip = VirtualStripOf(defOut);
+
         // computer sound leaking into B1 = Discord hears your PC (and friends hear themselves)
         int virtualCount = _vm.Type switch { VmType.Standard => 1, VmType.Banana => 2, _ => 3 };
         for (int v = 0; v < virtualCount; v++)
@@ -225,9 +229,12 @@ public partial class MainWindow
             var name = v == 0 ? "Voicemeeter Input" : v == 1 ? "Voicemeeter AUX" : "Voicemeeter VAIO3";
             Count(Sev.Fail);
             AddRow(Sev.Fail, $"Звук компьютера ({name}) уходит в B1 — в Discord слышат всё, что у тебя играет, " +
-                             "а друзья слышат сами себя (из-за этого Discord режет твой голос).",
+                             "а друзья слышат сами себя (из-за этого Discord режет твой голос)." +
+                             (idx == defStrip ? " Это ещё и устройство Windows по умолчанию: щелчок рации и звуки программы друзья тоже слышат." : ""),
                 "УБРАТЬ ИЗ B1", () => _vm.Set($"Strip[{idx}].B1", 0));
         }
+
+        CheckOwnSounds(defOut, defStrip, Count);
 
         if (_vm.Type != VmType.Standard &&
             _vm.Get($"Strip[{_vm.HardwareStrips}].B2") >= 0.5f && _vm.Get(S("B2")) < 0.5f)
@@ -423,6 +430,71 @@ public partial class MainWindow
         AddToolButton("ПРОВЕРИТЬ ЕЩЁ РАЗ", StartDiagnostics);
         AddToolButton("АВТОНАСТРОЙКА", StartCalibration);
         AddToolButton("ЗАКРЫТЬ", CloseTool);
+    }
+
+    /// <summary>Which Voicemeeter virtual input a Windows playback device feeds; -1 if it isn't one.</summary>
+    private int VirtualStripOf(string? device)
+    {
+        if (string.IsNullOrEmpty(device)) return -1;
+        var d = device.ToLowerInvariant();
+        if (!d.Contains("voicemeeter")) return -1;
+        if (d.Contains("aux")) return _vm.Type == VmType.Standard ? -1 : _vm.HardwareStrips + 1;
+        if (d.Contains("vaio3")) return _vm.Type == VmType.Potato ? _vm.HardwareStrips + 2 : -1;
+        if (d.Contains("voicemeeter input")) return _vm.HardwareStrips;
+        return -1;
+    }
+
+    /// <summary>
+    /// Interface sounds and the push-to-talk click play into the Windows default device.
+    /// Friends must not hear them (B1), and they'd better not end up in clips (B2/B3) either.
+    /// </summary>
+    private void CheckOwnSounds(string? defOut, int defStrip, Action<Sev> Count)
+    {
+        bool anySounds = _settings.SoundsEnabled || (_settings.PttClick && PttActive);
+        if (defOut == null || !anySounds) return;
+        var what = _settings.PttClick && PttActive ? "Щелчок рации и звуки программы" : "Звуки программы";
+
+        if (defStrip < 0)
+        {
+            Count(Sev.Ok);
+            AddRow(Sev.Ok, $"{what} играют в «{defOut}» мимо Voicemeeter — друзья их не слышат.");
+            return;
+        }
+        if (_vm.Get($"Strip[{defStrip}].B1") >= 0.5f) return; // already reported above as B1 leaking
+
+        var rec = new System.Collections.Generic.List<string>();
+        if (_vm.Type != VmType.Standard && _vm.Get($"Strip[{defStrip}].B2") >= 0.5f) rec.Add("B2");
+        if (_vm.Type == VmType.Potato && _vm.Get($"Strip[{defStrip}].B3") >= 0.5f) rec.Add("B3");
+        int aBuses = _vm.Type switch { VmType.Standard => 1, VmType.Banana => 3, _ => 5 };
+        bool heard = false;
+        for (int a = 1; a <= aBuses && !heard; a++) heard = _vm.Get($"Strip[{defStrip}].A{a}") >= 0.5f;
+
+        if (rec.Count > 0)
+        {
+            Count(Sev.Warn);
+            AddRow(Sev.Warn, $"{what} играют в «{defOut}» (устройство Windows по умолчанию), а оно идёт в {string.Join(" и ", rec)} — " +
+                             "вместе с игрой они попадут в клипы и запись. Друзья их не слышат. Если щелчки в клипах мешают — выключи их.",
+                "ВЫКЛ. ЗВУКИ", () =>
+                {
+                    _settings.SoundsEnabled = false;
+                    _settings.PttClick = false;
+                    _settings.Save();
+                    Sfx.Enabled = false;
+                    SfxT.IsChecked = false;
+                    PttClickT.IsChecked = false;
+                });
+        }
+        else if (!heard)
+        {
+            Count(Sev.Warn);
+            AddRow(Sev.Warn, $"{what} играют в «{defOut}», но этот вход Voicemeeter не выведен в наушники (A) — ты их не слышишь.",
+                "ВКЛЮЧИТЬ A1", () => _vm.Set($"Strip[{defStrip}].A1", 1));
+        }
+        else
+        {
+            Count(Sev.Ok);
+            AddRow(Sev.Ok, $"{what} играют в «{defOut}» и идут только тебе в наушники — друзья их не слышат.");
+        }
     }
 
     // ───────────────────────── info panel (what's new, settings trouble) ─────────────────────────

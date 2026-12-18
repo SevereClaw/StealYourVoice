@@ -119,6 +119,18 @@ public static class WindowsAudioChecks
         catch { /* ignore */ }
     }
 
+    /// <summary>Name of the Windows default playback device — where interface sounds and the radio click play. Null if unknown.</summary>
+    public static string? DefaultOutputName()
+    {
+        try
+        {
+            using var en = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+            using var dev = en.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Console);
+            return dev.FriendlyName;
+        }
+        catch { return null; }
+    }
+
     public static void OpenSoundPanel() => Run("control.exe", "mmsys.cpl");
     public static void OpenMicPrivacy() => Run("explorer.exe", "ms-settings:privacy-microphone");
 

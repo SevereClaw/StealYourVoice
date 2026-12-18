@@ -105,6 +105,8 @@ public sealed class Settings
     public bool PttOn { get; set; } = true;
     /// <summary>Quiet radio click in your own headphones when push-to-talk opens and closes the mic.</summary>
     public bool PttClick { get; set; } = true;
+    /// <summary>The newcomer tour was finished or skipped once.</summary>
+    public bool TourDone { get; set; }
     /// <summary>Push-to-talk: how long the key must be held before the mic opens (ms). A shorter tap does nothing.</summary>
     public int PttOnDelayMs { get; set; }
     /// <summary>Push-to-talk: how long the mic stays open after the key is let go (ms), so the last word isn't cut.</summary>
@@ -235,6 +237,9 @@ public sealed class Settings
     /// <summary>What happened while loading, for the user: null when settings.json was fine.</summary>
     public static string? LoadProblem { get; private set; }
 
+    /// <summary>No settings were found at start: a brand-new user (the tour starts by itself).</summary>
+    public static bool IsNew { get; private set; }
+
     public static Settings Load()
     {
         bool hadMain = File.Exists(FilePath);
@@ -273,6 +278,7 @@ public sealed class Settings
         }
 
         // migrate from v0.1 strip.txt
+        IsNew = true;
         var fresh = new Settings();
         try
         {

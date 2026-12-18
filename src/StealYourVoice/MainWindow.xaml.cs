@@ -99,6 +99,7 @@ public partial class MainWindow : Window
         InitAway();
         InitEarGuard();
         InitRecord();
+        InitTour();
         InitListen();
         InitClipWarn();
 
@@ -233,6 +234,7 @@ public partial class MainWindow : Window
         ClipWarnTick();
         AwayTick();
         RecordTick();
+        if (_tick % 15 == 4) TourTick();
         DuckTick();
         if (_tick % 60 == 41) MidnightTick();
     }
