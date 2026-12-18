@@ -317,6 +317,7 @@ public partial class MainWindow
         _fx.P.Strip = _strip;
         _fx.P.On = _settings.FxOn;
         _fx.P.Denoise = _settings.Denoise;
+        _fx.P.DenoiseMix = _settings.DenoiseMix;
         _fx.P.AuxChannel = _vm.IsConnected && _vm.Type != Voicemeeter.VmType.Standard ? _vm.HardwareStrips * 2 + 8 : -1;
     }
 

@@ -55,7 +55,8 @@ public sealed unsafe class Denoiser : IDisposable
     /// Denoise in place. With on = false the delay line keeps running dry (no network), so turning it
     /// on and off never shifts the voice in time or clicks: it only crossfades over one frame.
     /// </summary>
-    public void Run(float* x, int n, bool on)
+    /// <param name="mix">0..1: how much of the cleaned voice replaces the original (1 = all of it).</param>
+    public void Run(float* x, int n, bool on, float mix = 1f)
     {
         if (x == null || _st == IntPtr.Zero) return;
         if (on != _wet)
@@ -69,7 +70,8 @@ public sealed unsafe class Denoiser : IDisposable
         {
             float s = x[i];
             // what left the frame a whole frame ago: denoised and dry copies of the same moment
-            float wet = _out[_pos] / Scale, dry = _dry[_pos];
+            float dry = _dry[_pos];
+            float wet = dry + (_out[_pos] / Scale - dry) * mix;
             float y;
             if (_fade > 0)
             {
@@ -112,7 +114,7 @@ public sealed unsafe class Denoiser : IDisposable
                 buf[i] = (float)(lp * 6 * 0.05);
             }
             double bi = 0; foreach (var v in buf) bi += v * v;
-            fixed (float* p = buf) d.Run(p, buf.Length, true);
+            fixed (float* p = buf) d.Run(p, buf.Length, true, 1f);
             if (block < 100) continue; // let the network settle
             ein += bi;
             foreach (var v in buf) eout += v * v;

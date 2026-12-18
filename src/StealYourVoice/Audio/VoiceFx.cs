@@ -11,6 +11,7 @@ public sealed class VoiceParams
 {
     public volatile bool On;
     public volatile bool Denoise;   // RNNoise before the effects
+    public volatile float DenoiseMix = 1; // 0..1: share of the cleaned voice
     public volatile float Pitch;    // semitones, -12..+12
     public volatile float Robot;    // 0..1
     public volatile float Radio;    // 0..1  (band-limited + drive: radio / phone / megaphone)
@@ -162,8 +163,9 @@ public sealed unsafe class VoiceFx : IDisposable
         if (_dnL != null && _dnR != null)
         {
             bool dn = P.Denoise && _sr == 48000;
-            _dnL.Run((float*)b->Write[ch], n, dn);
-            _dnR.Run((float*)b->Write[ch + 1], n, dn);
+            float mix = Math.Clamp(P.DenoiseMix, 0f, 1f);
+            _dnL.Run((float*)b->Write[ch], n, dn, mix);
+            _dnR.Run((float*)b->Write[ch + 1], n, dn, mix);
         }
         if (P.On)
         {

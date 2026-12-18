@@ -29,6 +29,10 @@ public sealed class UserPreset
 
     /// <summary>Mic mode this preset switches to: "ptt" = push-to-talk, "open" = always on, null = leave as it is.</summary>
     public string? MicMode { get; set; }
+
+    /// <summary>AI noise removal on / off and its strength (null = preset saved before 0.47, don't touch).</summary>
+    public bool? Denoise { get; set; }
+    public float? DenoiseMix { get; set; }
 }
 
 public sealed class SpeakerLayoutPreset
@@ -129,6 +133,8 @@ public sealed class Settings
 
     /// <summary>RNNoise on the mic: removes keyboard, fans, hum (needs Voicemeeter at 48 kHz).</summary>
     public bool Denoise { get; set; }
+    /// <summary>How much of the cleaned voice goes out, 0..1 (the rest is the original): below 1 sounds more natural.</summary>
+    public float DenoiseMix { get; set; } = 1f;
 
     // voice changer
     public bool FxOn { get; set; }

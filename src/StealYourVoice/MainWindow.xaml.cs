@@ -418,9 +418,9 @@ public partial class MainWindow : Window
     {
         PresetPanel.Children.Clear();
 
-        AddPresetButton("ЧИСТЫЙ", "Шумодав 3, компрессор 4, моно", -1.5, () => ApplyBuiltinPreset("ЧИСТЫЙ"));
-        AddPresetButton("СТРИМ", "Шумодав 4.5, компрессор 6.5, моно — ровный голос поверх игры", 1, () => ApplyBuiltinPreset("СТРИМ"));
-        AddPresetButton("СЫРОЙ", "Без обработки", -0.5, () => ApplyBuiltinPreset("СЫРОЙ"));
+        AddPresetButton("ЧИСТЫЙ", "Шумодав 3, компрессор 4, моно, ИИ-шумодав 100 %", -1.5, () => ApplyBuiltinPreset("ЧИСТЫЙ"));
+        AddPresetButton("СТРИМ", "Шумодав 4.5, компрессор 6.5, моно, ИИ-шумодав 80 % — ровный голос поверх игры", 1, () => ApplyBuiltinPreset("СТРИМ"));
+        AddPresetButton("СЫРОЙ", "Без обработки (ИИ-шумодав тоже выключается)", -0.5, () => ApplyBuiltinPreset("СЫРОЙ"));
 
         var rnd = new Random(42);
         foreach (var p in _settings.Presets)
@@ -428,6 +428,7 @@ public partial class MainWindow : Window
             var preset = p;
             var btn = AddPresetButton(PresetTitle(preset),
                 $"Громкость {preset.Gain:0.#} dB, шумодав {preset.Gate:0.#}, компрессор {preset.Comp:0.#}" +
+                (preset.Denoise == true ? $", ИИ-шумодав {Math.Round((preset.DenoiseMix ?? 1) * 100)} %" : "") +
                 (string.IsNullOrWhiteSpace(preset.DeviceName) ? "" : $"\nМикрофон: {preset.DeviceName}") +
                 (string.IsNullOrEmpty(preset.Process) ? "" : $"\nВключается в игре: {preset.Process}.exe"),
                 rnd.Next(-20, 21) / 10.0, () => ApplyUserPreset(preset));
@@ -515,6 +516,8 @@ public partial class MainWindow : Window
         OutGain = _vm.Get(B1("Gain")),
         DeviceName = _vm.GetString(S("device.name")),
         DeviceKind = CurrentDeviceKind(),
+        Denoise = _settings.Denoise,
+        DenoiseMix = _settings.DenoiseMix,
     };
 
     /// <summary>Voicemeeter tells us the device name but not its driver type, so look it up in the device list.</summary>
@@ -567,6 +570,7 @@ public partial class MainWindow : Window
             $"{S("B1")}={(p.B1 ? 1 : 0)};" +
             $"{B1("Gain")}={VmClient.F(p.OutGain)};");
         ApplyMicMode(p.MicMode);
+        if (p.Denoise is bool dn) ApplyDenoise(dn, p.DenoiseMix);
     }
 
     // ───────────────────────── mute hotkey ─────────────────────────

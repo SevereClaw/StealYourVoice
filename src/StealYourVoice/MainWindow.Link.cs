@@ -28,9 +28,9 @@ public partial class MainWindow
     {
         switch (name)
         {
-            case "ЧИСТЫЙ": _vm.Script($"{S("Gate")}=3;{S("Comp")}=4;{S("Mono")}=1;"); break;
-            case "СТРИМ": _vm.Script($"{S("Gate")}=4.5;{S("Comp")}=6.5;{S("Mono")}=1;"); break;
-            case "СЫРОЙ": _vm.Script($"{S("Gate")}=0;{S("Comp")}=0;"); break;
+            case "ЧИСТЫЙ": _vm.Script($"{S("Gate")}=3;{S("Comp")}=4;{S("Mono")}=1;"); ApplyDenoise(true, 1f); break;
+            case "СТРИМ": _vm.Script($"{S("Gate")}=4.5;{S("Comp")}=6.5;{S("Mono")}=1;"); ApplyDenoise(true, 0.8f); break;
+            case "СЫРОЙ": _vm.Script($"{S("Gate")}=0;{S("Comp")}=0;"); ApplyDenoise(false, null); break;
             default: return;
         }
         _activePreset = name;
