@@ -60,7 +60,7 @@
 
             <!-- Status tag + tools -->
             <DockPanel Grid.Row="1" Margin="0,10,0,4">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <c:SlashToggle x:Name="CalibBtn" Text="АВТОНАСТРОЙКА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="-1.5"
                                    Hint="3 секунды тишины + 5 секунд голоса — и программа сама выставит громкость, шумодав и компрессор" />
                     <c:SlashToggle x:Name="RecBtn" Text="● ЗАПИСЬ РАЗГОВОРА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="1"
@@ -70,11 +70,13 @@
                     <c:SlashToggle x:Name="DiagBtn" Text="ДИАГНОСТИКА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="1"
                                    Hint="Найти типичные проблемы со звуком и микрофоном" />
                 </StackPanel>
-                <Border HorizontalAlignment="Left" VerticalAlignment="Center" Background="#F5F5F5" Padding="14,3,18,3" Margin="6,0,0,6">
+                <!-- long messages wrap onto a second line instead of being cut off by the buttons; a gap before them -->
+                <Border HorizontalAlignment="Left" VerticalAlignment="Center" Background="#F5F5F5" Padding="14,3,18,3" Margin="6,0,22,6">
                     <Border.RenderTransform>
                         <SkewTransform AngleX="-18" />
                     </Border.RenderTransform>
-                    <TextBlock x:Name="StatusText" Text="ПОИСК VOICEMEETER..." FontFamily="Arial Black" FontSize="13" Foreground="#0A0A0A" />
+                    <TextBlock x:Name="StatusText" Text="ПОИСК VOICEMEETER..." FontFamily="Arial Black" FontSize="13" Foreground="#0A0A0A"
+                               TextWrapping="Wrap" />
                 </Border>
             </DockPanel>
 
