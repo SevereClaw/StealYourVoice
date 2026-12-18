@@ -6,10 +6,10 @@ using StealYourVoice.Audio;
 namespace StealYourVoice;
 
 /// <summary>
-/// Win + the keyboard's volume knob: turns the program that is playing right now up or down on its own
-/// (Windows mixer), instead of everything. Win + pressing the knob mutes / unmutes just that program.
+/// Left Alt + the keyboard's volume knob: turns the program that is playing right now up or down on its own
+/// (Windows mixer), instead of everything. Left Alt + pressing the knob mutes / unmutes just that program.
 /// «Right now» = the window in focus if it has sound, else the last such program, else the loudest one.
-/// The plain knob (without Win) keeps doing what it did.
+/// The plain knob (without Alt) keeps doing what it did. (Win was tried first: Windows insists on opening Start.)
 /// </summary>
 public partial class MainWindow
 {
@@ -28,11 +28,11 @@ public partial class MainWindow
     private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 
     /// <summary>
-    /// Windows opens Start when Win goes down and up with no other key in between — and the knob's key
-    /// never reaches Windows, we take it. So press an unused key (vk 0xE8, unassigned) under the held Win:
-    /// Windows then counts it as a Win-combo and keeps Start closed. Nothing else reacts to that key.
+    /// A window opens its menu when Alt goes down and up with no other key in between — and the knob's key
+    /// never reaches it, we take it. So press an unused key (vk 0xE8, unassigned) under the held Alt:
+    /// the window then counts it as an Alt-combo and leaves its menu closed. Nothing else reacts to that key.
     /// </summary>
-    private static void MaskWinRelease()
+    private static void MaskAltRelease()
     {
         const uint KEYEVENTF_KEYUP = 0x0002;
         keybd_event(0xE8, 0, 0, UIntPtr.Zero);
@@ -48,8 +48,8 @@ public partial class MainWindow
             _settings.Save();
             SyncGameKnob();
             StatusText.Text = t.IsChecked
-                ? "WIN + РЕГУЛЯТОР ГРОМКОСТИ — ГРОМКОСТЬ ИГРЫ, WIN + НАЖАТЬ НА РЕГУЛЯТОР — ВЫКЛЮЧИТЬ ЕЁ ЗВУК"
-                : "WIN + РЕГУЛЯТОР ГРОМКОСТИ БОЛЬШЕ НЕ ТРОГАЕТ ИГРУ";
+                ? "ЛЕВЫЙ ALT + РЕГУЛЯТОР ГРОМКОСТИ — ГРОМКОСТЬ ИГРЫ, ЛЕВЫЙ ALT + НАЖАТЬ НА РЕГУЛЯТОР — ВЫКЛЮЧИТЬ ЕЁ ЗВУК"
+                : "ALT + РЕГУЛЯТОР ГРОМКОСТИ БОЛЬШЕ НЕ ТРОГАЕТ ИГРУ";
         };
     }
 
@@ -59,11 +59,11 @@ public partial class MainWindow
         if (_settings.GameKnob == _gameKnobOn) return;
         if (_settings.GameKnob)
         {
-            const uint MOD_WIN = 0x0008;
-            bool ok = RegisterHotKey(_hwnd, GameVolUpId, MOD_WIN, 0xAF)
-                    & RegisterHotKey(_hwnd, GameVolDownId, MOD_WIN, 0xAE)
-                    & RegisterHotKey(_hwnd, GameVolMuteId, MOD_WIN, 0xAD);
-            if (!ok) Log.Warn("Win + регулятор громкости: Windows не дала занять сочетание (занято другой программой?)");
+            const uint MOD_ALT = 0x0001; // Windows can't tell left from right Alt here: checked on each press
+            bool ok = RegisterHotKey(_hwnd, GameVolUpId, MOD_ALT, 0xAF)
+                    & RegisterHotKey(_hwnd, GameVolDownId, MOD_ALT, 0xAE)
+                    & RegisterHotKey(_hwnd, GameVolMuteId, MOD_ALT, 0xAD);
+            if (!ok) Log.Warn("Alt + регулятор громкости: Windows не дала занять сочетание (занято другой программой?)");
         }
         else
         {
@@ -77,7 +77,8 @@ public partial class MainWindow
     private bool OnGameVolumeKey(int id)
     {
         if (id != GameVolUpId && id != GameVolDownId && id != GameVolMuteId) return false;
-        MaskWinRelease(); // otherwise letting go of Win opens the Start menu
+        MaskAltRelease(); // otherwise letting go of Alt can open the window's menu
+        if ((GetAsyncKeyState(0xA4) & 0x8000) == 0) return true; // right Alt: leave the game alone
 
         // while the knob keeps turning, stay on the same program (and don't re-scan the mixer every click)
         bool rolling = (DateTime.Now - _gameVolLast).TotalSeconds < 1.5 && _gameVolTarget != null;
