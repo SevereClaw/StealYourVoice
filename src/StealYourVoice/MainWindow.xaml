@@ -118,6 +118,8 @@
                             <c:SlashToggle x:Name="MuteT" Text="MUTE" Tilt="-2" Hint="Выключить микрофон" />
                             <c:SlashToggle x:Name="A1T" Text="СЛЫШАТЬ СЕБЯ" Hint="Шина A1 — голос в наушники" />
                             <c:SlashToggle x:Name="B1T" Text="В ЗАПИСЬ" Tilt="1.5" Hint="Шина B1 — голос уходит в ShadowPlay / Discord" />
+                            <c:SlashToggle x:Name="DenoiseT" Text="ИИ-ШУМОДАВ" Tilt="-1"
+                               Hint="Нейросеть RNNoise убирает из микрофона клавиатуру, вентиляторы, гул и шум улицы, а голос оставляет. В отличие от ШУМОДАВА, режет шум и пока ты говоришь. Голос задерживается на 10 мс. Нужна частота 48 кГц в Voicemeeter" />
                         </WrapPanel>
 
                         <Grid Margin="0,8,0,0">

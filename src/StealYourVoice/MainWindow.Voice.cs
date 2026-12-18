@@ -316,6 +316,7 @@ public partial class MainWindow
         _fx.P.Cave = _settings.FxCave;
         _fx.P.Strip = _strip;
         _fx.P.On = _settings.FxOn;
+        _fx.P.Denoise = _settings.Denoise;
         _fx.P.AuxChannel = _vm.IsConnected && _vm.Type != Voicemeeter.VmType.Standard ? _vm.HardwareStrips * 2 + 8 : -1;
     }
 
@@ -330,15 +331,17 @@ public partial class MainWindow
         if (banner) ShowPresetBanner(on ? "ГОЛОС ИЗМЕНЁН" : "ЭФФЕКТ ВЫКЛЮЧЕН", on ? _settings.FxVoice : "ОБЫЧНЫЙ ГОЛОС", !on);
     }
 
-    /// <summary>Keep the insert registered only while the effect is on — no processing at all otherwise.</summary>
+    /// <summary>Keep the insert registered only while the effect or the noise network is on — no processing at all otherwise.</summary>
     private void SyncFxEngine()
     {
-        if ((_settings.FxOn || _fx.ClipPlaying) && _vm.IsConnected)
+        if ((_settings.FxOn || _settings.Denoise || _fx.ClipPlaying) && _vm.IsConnected)
         {
             if (!_fx.Start())
             {
                 _settings.FxOn = false;
                 FxOnT.IsChecked = false;
+                _settings.Denoise = false;
+                DenoiseT.IsChecked = false;
                 _fx.Clip = null;
                 StatusText.Text = _fx.LastError.ToUpperInvariant();
             }

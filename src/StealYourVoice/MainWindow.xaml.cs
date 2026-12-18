@@ -101,6 +101,7 @@ public partial class MainWindow : Window
         InitRecord();
         InitTour();
         InitGameVolume();
+        InitDenoise();
         InitListen();
         InitClipWarn();
 

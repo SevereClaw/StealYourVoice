@@ -13,7 +13,7 @@
     <AssemblyName>StealYourVoice</AssemblyName>
     <RootNamespace>StealYourVoice</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>0.45.1</Version>
+    <Version>0.46.0</Version>
     <Product>Steal Your Voice</Product>
     <Description>Persona 5 style control panel for Voicemeeter</Description>
 
@@ -29,6 +29,11 @@
 
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
+  <!-- RNNoise (AI noise removal), built from Xiph's sources by CI into native\rnnoise.dll; bundled into the single exe -->
+  <ItemGroup Condition="Exists('native\rnnoise.dll')">
+    <None Include="native\rnnoise.dll" Link="rnnoise.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

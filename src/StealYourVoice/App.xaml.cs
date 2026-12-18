@@ -27,6 +27,17 @@ public partial class App : Application
             return;
         }
 
+        int di = Array.IndexOf(e.Args, "--selftest-denoise");
+        if (di >= 0 && di + 1 < e.Args.Length)
+        {
+            string report;
+            try { report = Audio.Denoiser.SelfTest(); }
+            catch (Exception ex) { report = "FAIL: " + ex; }
+            System.IO.File.WriteAllText(e.Args[di + 1], report);
+            Shutdown();
+            return;
+        }
+
         bool updated = Array.IndexOf(e.Args, "--updated") >= 0;
         HookCrashes();
         Log.Info($"запуск v{Updater.Current.ToString(3)}{(updated ? " (после обновления)" : "")}, Windows {Environment.OSVersion.Version}");

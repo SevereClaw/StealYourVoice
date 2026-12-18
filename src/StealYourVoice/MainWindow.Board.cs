@@ -146,7 +146,7 @@ public partial class MainWindow
             BoardState.Text = "ТИШИНА";
             BoardState.Foreground = P5.Grey;
         }
-        if (_fx.Registered && !_settings.FxOn) _fx.Stop();
+        if (_fx.Registered && !_settings.FxOn && !_settings.Denoise) _fx.Stop();
     }
 
     // ── hotkeys ──

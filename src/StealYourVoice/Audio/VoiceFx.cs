@@ -10,6 +10,7 @@ namespace StealYourVoice.Audio;
 public sealed class VoiceParams
 {
     public volatile bool On;
+    public volatile bool Denoise;   // RNNoise before the effects
     public volatile float Pitch;    // semitones, -12..+12
     public volatile float Robot;    // 0..1
     public volatile float Radio;    // 0..1  (band-limited + drive: radio / phone / megaphone)
@@ -59,8 +60,16 @@ public sealed unsafe class VoiceFx : IDisposable
     private readonly VmNative.AudioCallback _cb; // keep the delegate alive while Voicemeeter holds its pointer
     private Channel _l = new(48000), _r = new(48000);
     private int _sr = 48000;
+    private readonly Denoiser? _dnL, _dnR;
 
-    public VoiceFx() { _cb = OnAudio; }
+    /// <summary>The noise network needs Voicemeeter at 48 kHz.</summary>
+    public bool DenoiseRateOk => _sr == 48000;
+
+    public VoiceFx()
+    {
+        _cb = OnAudio;
+        if (Denoiser.Available) { _dnL = new Denoiser(); _dnR = new Denoiser(); }
+    }
 
     public bool Start()
     {
@@ -95,7 +104,12 @@ public sealed unsafe class VoiceFx : IDisposable
         Registered = false;
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        Stop();
+        _dnL?.Dispose();
+        _dnR?.Dispose();
+    }
 
     private int OnAudio(IntPtr user, int command, IntPtr data, int nnn)
     {
@@ -104,6 +118,8 @@ public sealed unsafe class VoiceFx : IDisposable
             switch (command)
             {
                 case VmNative.CbStarting:
+                    _dnL?.Reset(); _dnR?.Reset();
+                    goto case VmNative.CbChange;
                 case VmNative.CbChange:
                     var info = (AudioInfo*)data;
                     if (info != null && info->SampleRate > 0 && info->SampleRate != _sr) Reset(info->SampleRate);
@@ -123,6 +139,7 @@ public sealed unsafe class VoiceFx : IDisposable
         _sr = sr;
         _l = new Channel(sr);
         _r = new Channel(sr);
+        _dnL?.Reset(); _dnR?.Reset();
     }
 
     private void Process(AudioBuffer* b)
@@ -141,6 +158,13 @@ public sealed unsafe class VoiceFx : IDisposable
 
         int ch = P.Strip * 2; // hardware strips are stereo: L, R
         if (ch + 1 >= outs) return;
+        // noise first: the effects shouldn't be "cleaned", and the fans shouldn't become a demon's breath
+        if (_dnL != null && _dnR != null)
+        {
+            bool dn = P.Denoise && _sr == 48000;
+            _dnL.Run((float*)b->Write[ch], n, dn);
+            _dnR.Run((float*)b->Write[ch + 1], n, dn);
+        }
         if (P.On)
         {
             _l.Run((float*)b->Write[ch], n, P);

@@ -20,6 +20,24 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      # RNNoise v0.1.1 (Xiph, BSD-3): the model is inside the sources. MSVC can't build it (C99 VLAs), MinGW gcc can.
+      - uses: actions/checkout@v4
+        with:
+          repository: xiph/rnnoise
+          ref: 6cbfd53eb348a8d394e0757b4025c6ded34eb2b6 # v0.1.1
+          path: rnnoise
+
+      - name: Build rnnoise.dll
+        shell: pwsh
+        run: |
+          if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) { $env:PATH = "C:\mingw64\bin;C:\msys64\mingw64\bin;$env:PATH" }
+          gcc --version | Select-Object -First 1
+          New-Item -ItemType Directory -Force src/StealYourVoice/native | Out-Null
+          $src = Get-ChildItem rnnoise/src/*.c | ForEach-Object { $_.FullName }
+          gcc -O2 -shared -DRNNOISE_BUILD -DDLL_EXPORT -DWIN32 -Irnnoise/include $src -o src/StealYourVoice/native/rnnoise.dll -static -static-libgcc -s
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path src/StealYourVoice/native/rnnoise.dll)) { throw "rnnoise.dll не собрался" }
+          Copy-Item rnnoise/COPYING rnnoise-LICENSE.txt
+
       - name: Publish (self-contained single exe)
         run: >
           dotnet publish src/StealYourVoice/StealYourVoice.csproj -c Release -r win-x64
@@ -29,6 +47,14 @@ jobs:
           -p:EnableCompressionInSingleFile=false
           -p:DebugType=none
           -o out
+
+      - name: AI noise removal self-test (rnnoise.dll inside the exe)
+        shell: pwsh
+        run: |
+          Start-Process -FilePath out/StealYourVoice.exe -ArgumentList '--selftest-denoise', "$PWD/denoise.txt" -Wait
+          $r = if (Test-Path denoise.txt) { Get-Content denoise.txt -Raw -Encoding UTF8 } else { "FAIL: нет отчёта" }
+          Write-Host $r
+          if (-not $r.StartsWith("OK")) { throw "ИИ-шумодав не прошёл самопроверку" }
 
       - name: Drop zones picture (build check)
         continue-on-error: true
@@ -53,6 +79,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item out/StealYourVoice.exe dist/StealYourVoice.exe
+          Copy-Item rnnoise-LICENSE.txt out/
           Compress-Archive -Path out/* -DestinationPath dist/StealYourVoice-win-x64.zip -Force
 
       # "What's new" for this version: its section from CHANGELOG.md (## X.Y.Z up to the next ##)

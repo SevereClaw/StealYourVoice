@@ -127,6 +127,9 @@ public sealed class Settings
     /// <summary>Warn over the game when the mic clips (hardware input overload).</summary>
     public bool ClipWarn { get; set; } = true;
 
+    /// <summary>RNNoise on the mic: removes keyboard, fans, hum (needs Voicemeeter at 48 kHz).</summary>
+    public bool Denoise { get; set; }
+
     // voice changer
     public bool FxOn { get; set; }
     public string FxVoice { get; set; } = "ДЕМОН";
