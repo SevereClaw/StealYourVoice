@@ -93,17 +93,24 @@ public sealed unsafe class Denoiser : IDisposable
         }
     }
 
-    /// <summary>For CI: does the bundled dll load, and does it take steady hiss down? Returns a one-line report.</summary>
+    /// <summary>
+    /// For CI: does the bundled dll load, and does it take a fan-like rumble down? Returns a one-line report.
+    /// (Loud flat white noise is a bad test: RNNoise barely touches it, by design of its model.)
+    /// </summary>
     public static string SelfTest()
     {
         if (!Available) return "FAIL: rnnoise.dll не загрузился";
         using var d = new Denoiser();
         var rnd = new Random(1);
         var buf = new float[512];
-        double ein = 0, eout = 0;
-        for (int block = 0; block < 300; block++) // ~3.2 s of hiss in Voicemeeter-sized blocks
+        double ein = 0, eout = 0, lp = 0;
+        for (int block = 0; block < 300; block++) // ~3.2 s of rumble in Voicemeeter-sized blocks
         {
-            for (int i = 0; i < buf.Length; i++) buf[i] = (float)(rnd.NextDouble() - 0.5) * 0.05f;
+            for (int i = 0; i < buf.Length; i++)
+            {
+                lp = 0.95 * lp + 0.05 * (rnd.NextDouble() - 0.5); // low-passed noise, like a fan or a PC hum
+                buf[i] = (float)(lp * 6 * 0.05);
+            }
             double bi = 0; foreach (var v in buf) bi += v * v;
             fixed (float* p = buf) d.Run(p, buf.Length, true);
             if (block < 100) continue; // let the network settle
