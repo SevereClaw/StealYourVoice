@@ -78,7 +78,12 @@ public partial class MainWindow
     {
         if (id != GameVolUpId && id != GameVolDownId && id != GameVolMuteId) return false;
         MaskAltRelease(); // otherwise letting go of Alt can open the window's menu
-        if ((GetAsyncKeyState(0xA4) & 0x8000) == 0) return true; // right Alt: leave the game alone
+        if ((GetAsyncKeyState(0xA4) & 0x8000) == 0)
+        {
+            // right Alt: the hotkey still swallowed the key, so do what the plain knob does — the Windows volume
+            KnobToSystem(id);
+            return true;
+        }
 
         // while the knob keeps turning, stay on the same program (and don't re-scan the mixer every click)
         bool rolling = (DateTime.Now - _gameVolLast).TotalSeconds < 1.5 && _gameVolTarget != null;
@@ -113,6 +118,24 @@ public partial class MainWindow
         _volToast ??= new VolumeToast();
         _volToast.ShowPercent(name.ToUpperInvariant(), pct, muted, up);
         return true;
+    }
+
+    /// <summary>The knob's own job on the default output (our Alt hotkey took the key away from Windows).</summary>
+    private static void KnobToSystem(int id)
+    {
+        try
+        {
+            using var en = new NAudio.CoreAudioApi.MMDeviceEnumerator();
+            using var dev = en.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Multimedia);
+            var vol = dev.AudioEndpointVolume;
+            if (id == GameVolMuteId) vol.Mute = !vol.Mute;
+            else
+            {
+                if (vol.Mute) vol.Mute = false;
+                if (id == GameVolUpId) vol.VolumeStepUp(); else vol.VolumeStepDown();
+            }
+        }
+        catch (Exception e) { Log.Warn("Правый Alt + регулятор: не удалось поменять громкость Windows: " + e.Message); }
     }
 
     /// <summary>The window in focus if it plays sound; else the last program we turned; else the loudest one.</summary>
