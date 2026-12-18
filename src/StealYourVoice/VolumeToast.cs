@@ -56,10 +56,18 @@ public sealed class VolumeToast : Window
     /// <param name="db">new headphones level</param>
     /// <param name="muted">sound off</param>
     /// <param name="up">direction of the change (for the arrow and the kick)</param>
-    public void ShowLevel(double db, bool muted, bool up)
+    public void ShowLevel(double db, bool muted, bool up) => Show(null, false, db, muted, up);
+
+    /// <summary>Same pop-up for a program's own volume (Windows mixer): its name on top, 0–100 %.</summary>
+    public void ShowPercent(string label, int percent, bool muted, bool up) => Show(label, true, percent, muted, up);
+
+    private void Show(string? label, bool percent, double value, bool muted, bool up)
     {
-        bool fresh = !IsVisible || Opacity < 0.99;
-        _face.Target = Math.Clamp((db - MinDb) / (MaxDb - MinDb), 0, 1);
+        bool fresh = !IsVisible || Opacity < 0.99 || _face.Percent != percent || _face.Label != label;
+        _face.Label = label;
+        _face.Percent = percent;
+        double db = value;
+        _face.Target = percent ? Math.Clamp(value / 100.0, 0, 1) : Math.Clamp((db - MinDb) / (MaxDb - MinDb), 0, 1);
         _face.TargetDb = db;
         _face.Muted = muted;
         _face.Up = up;
@@ -129,6 +137,8 @@ public sealed class VolumeToast : Window
 
         public double Target, TargetDb;
         public bool Muted, Up;
+        public string? Label;   // program name instead of «ГРОМКОСТЬ»
+        public bool Percent;    // 0–100 % instead of dB
         public DateTime ArrowAt;
         private double _shown, _shownDb, _muteMix;
 
@@ -181,19 +191,19 @@ public sealed class VolumeToast : Window
                         c.ArcTo(new Point(sx + 7 + r * Math.Cos(0.75), sy + r * Math.Sin(0.75)), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
                     }
                     g.Freeze();
-                    dc.DrawGeometry(null, P5.Pen(i == 3 && TargetDb > 0 ? P5.Red : P5.White, 3), g);
+                    dc.DrawGeometry(null, P5.Pen(i == 3 && TargetDb > 0 && !Percent ? P5.Red : P5.White, 3), g);
                 }
             }
 
             // label + number
             double tx = plate.Left + 92;
-            dc.DrawText(T(_muteMix > 0.5 ? "ЗВУК" : "ГРОМКОСТЬ", Small, 11, _muteMix > 0.5 ? P5.Black : P5.Grey), new Point(tx, plate.Top + 9));
-            string num = _muteMix > 0.5 ? "ВЫКЛ" : $"{Math.Round(_shownDb):+0;-0;0}";
-            var big = T(num, P5.HeavyItalic, 34, _muteMix > 0.5 ? P5.White : TargetDb > 0.5 ? P5.Red : P5.White);
+            dc.DrawText(T(Label ?? (_muteMix > 0.5 ? "ЗВУК" : "ГРОМКОСТЬ"), Small, 11, _muteMix > 0.5 ? P5.Black : P5.Grey), new Point(tx, plate.Top + 9));
+            string num = _muteMix > 0.5 ? "ВЫКЛ" : Percent ? $"{Math.Round(_shownDb):0}" : $"{Math.Round(_shownDb):+0;-0;0}";
+            var big = T(num, P5.HeavyItalic, 34, _muteMix > 0.5 ? P5.White : TargetDb > 0.5 && !Percent ? P5.Red : P5.White);
             dc.DrawText(big, new Point(tx - 2, plate.Top + 20));
             if (_muteMix <= 0.5)
             {
-                dc.DrawText(T("dB", Small, 15, P5.Grey), new Point(tx + big.Width + 4, plate.Top + 38));
+                dc.DrawText(T(Percent ? "%" : "dB", Small, 15, P5.Grey), new Point(tx + big.Width + 4, plate.Top + 38));
                 // direction arrow, fades out
                 double a = 1 - Math.Clamp((DateTime.Now - ArrowAt).TotalMilliseconds / 500.0, 0, 1);
                 if (a > 0)
@@ -208,7 +218,7 @@ public sealed class VolumeToast : Window
             // blade bar
             double bx0 = plate.Left + 92, bx1 = plate.Right - 30, by0 = plate.Bottom - 26, by1 = plate.Bottom - 12;
             double bw = (bx1 - bx0) / Blades;
-            int zeroAt = (int)Math.Round((0 - MinDb) / (MaxDb - MinDb) * Blades);
+            int zeroAt = Percent ? Blades + 1 : (int)Math.Round((0 - MinDb) / (MaxDb - MinDb) * Blades); // % has no red zone
             double litF = _muteMix > 0.5 ? 0 : _shown * Blades;
             for (int i = 0; i < Blades; i++)
             {
@@ -226,6 +236,7 @@ public sealed class VolumeToast : Window
                     dc.Pop();
                 }
             }
+            if (Percent) return;
             // 0 dB mark
             double zx = bx0 + zeroAt * bw;
             dc.DrawLine(P5.Pen(P5.Red, 2), new Point(zx + 4, by0 - 7), new Point(zx - 1, by1 + 5));

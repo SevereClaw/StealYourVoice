@@ -100,6 +100,7 @@ public partial class MainWindow : Window
         InitEarGuard();
         InitRecord();
         InitTour();
+        InitGameVolume();
         InitListen();
         InitClipWarn();
 
@@ -179,6 +180,7 @@ public partial class MainWindow : Window
         RegisterSoundHotkeys();
         RegisterVoiceKeys();
         RegisterPttToggleHotkey();
+        SyncGameKnob();
         UpdatePttBtn(); // the tray menu exists now
     }
 
@@ -716,6 +718,7 @@ public partial class MainWindow : Window
         }
         else if (msg == WM_HOTKEY && OnSoundHotkey(wParam.ToInt32())) handled = true;
         else if (msg == WM_HOTKEY && OnVoiceHotkey(wParam.ToInt32())) handled = true;
+        else if (msg == WM_HOTKEY && OnGameVolumeKey(wParam.ToInt32())) handled = true;
         else if (msg == WM_HOTKEY && OnVolumeKey(wParam.ToInt32())) handled = true;
         return IntPtr.Zero;
     }

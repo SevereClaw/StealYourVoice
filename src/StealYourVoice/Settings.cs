@@ -107,6 +107,8 @@ public sealed class Settings
     public bool PttClick { get; set; } = true;
     /// <summary>The newcomer tour was finished or skipped once.</summary>
     public bool TourDone { get; set; }
+    /// <summary>Win + the keyboard volume knob turns the program playing right now (not everything).</summary>
+    public bool GameKnob { get; set; } = true;
     /// <summary>Push-to-talk: how long the key must be held before the mic opens (ms). A shorter tap does nothing.</summary>
     public int PttOnDelayMs { get; set; }
     /// <summary>Push-to-talk: how long the mic stays open after the key is let go (ms), so the last word isn't cut.</summary>
