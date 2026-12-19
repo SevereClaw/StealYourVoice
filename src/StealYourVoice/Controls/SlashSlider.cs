@@ -148,9 +148,10 @@ public class SlashSlider : FrameworkElement
         var labelText = Switchable ? (_isOn ? "● " : "○ ") + Label : Label;
         double valueSize = 22, labelSize = 13;
         var label = P5.Text(this, labelText, P5.HeavyItalic, labelSize, P5.Black);
-        var val = P5.Text(this, valStr, P5.Impact, valueSize, Switchable && !_isOn ? P5.Grey : P5.White);
+        var valBrush = Switchable && !_isOn ? P5.Grey : P5.White;
+        var val = P5.Text(this, valStr, P5.Impact, valueSize, valBrush);
         while (label.Width + 26 + val.Width + 12 > w && valueSize > 14)
-            val = P5.Text(this, valStr, P5.Impact, --valueSize, P5.White);
+            val = P5.Text(this, valStr, P5.Impact, --valueSize, valBrush);
         while (label.Width + 26 + val.Width + 12 > w && labelSize > 9)
             label = P5.Text(this, labelText, P5.HeavyItalic, --labelSize, P5.Black);
 

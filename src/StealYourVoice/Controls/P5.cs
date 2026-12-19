@@ -68,9 +68,18 @@ public static class P5
 
     public static FormattedText Text(Visual v, string s, Typeface tf, double size, Brush b)
     {
+        // Windows' Impact draws Cyrillic as Latin-1 junk («МЯГКО» → «ÌßÃÊÎ») instead of falling back:
+        // any text with Russian letters goes in Arial Black, digits and % stay in Impact
+        if (ReferenceEquals(tf, Impact) && HasCyrillic(s)) tf = Heavy;
         double ppd = 1.0;
         try { ppd = VisualTreeHelper.GetDpi(v).PixelsPerDip; } catch { /* design time */ }
         return new FormattedText(s, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, tf, size, b, ppd);
+    }
+
+    private static bool HasCyrillic(string s)
+    {
+        foreach (var c in s) if (c >= '\u0400' && c <= '\u04FF') return true;
+        return false;
     }
 
     public static double ToDb(float linear) => linear <= 0.000001f ? -90 : 20 * Math.Log10(linear);
