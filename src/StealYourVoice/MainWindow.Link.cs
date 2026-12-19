@@ -72,6 +72,17 @@ public partial class MainWindow
             case "fx":
                 SetFx(flag ?? !_settings.FxOn, true);
                 break;
+            // части обработки микрофона — из меню MidnightClips; on не задан — переключить
+            case "denoise":
+                if (!Audio.Denoiser.Available) return Reply(new { ok = false, error = "ИИ-шумодав не загрузился" });
+                SetDenoise(flag ?? !_settings.Denoise);
+                break;
+            case "gate":
+                if (!SetGate(flag ?? !(!_settings.GateOff && _vm.Get(S("Gate")) > 0.01f))) return Reply(new { ok = false, error = "Voicemeeter не запущен" });
+                break;
+            case "tone":
+                if (!SetTone(flag ?? _settings.ToneOff)) return Reply(new { ok = false, error = "Voicemeeter не запущен" });
+                break;
             case "preset":
                 var name = root.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
                 bool temp = root.TryGetProperty("temp", out var t) && t.ValueKind == JsonValueKind.True;
@@ -113,6 +124,10 @@ public partial class MainWindow
             muted = connected && _vm.Get(S("Mute")) >= 0.5f,
             fx = _settings.FxOn,
             fxVoice = _settings.FxVoice,
+            // обработка микрофона: что можно выключить из меню MidnightClips (null — недоступно)
+            denoise = Audio.Denoiser.Available ? _settings.Denoise : (bool?)null,
+            gate = connected ? !_settings.GateOff && _vm.Get(S("Gate")) > 0.01f : (bool?)null,
+            tone = connected ? !_settings.ToneOff : (bool?)null,
             presets,
             active = _activePreset,
             temp = _beforeLink != null,

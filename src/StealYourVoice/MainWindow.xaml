@@ -139,9 +139,9 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Grid.ColumnSpan="3" Style="{StaticResource SubHeader}" FontSize="15" Margin="2,4,0,2" Text="ЧИСТОТА" />
-                            <c:SlashSlider x:Name="GateS" Grid.Row="1" Grid.Column="0" Label="ШУМОДАВ"
+                            <c:SlashSlider x:Name="GateS" Grid.Row="1" Grid.Column="0" Label="ШУМОДАВ" Switchable="True"
                                            Minimum="0" Maximum="10" Default="0" Step="0.5"
-                                           Hint="Gate: закрывает микрофон в паузах, чтобы между фразами не было слышно фон. Начни с «СРЕДНЕ» (3–4). Двойной клик — выключить" />
+                                           Hint="Gate: закрывает микрофон в паузах, чтобы между фразами не было слышно фон. Начни с «СРЕДНЕ» (3–4). Клик по подписи — выключить / включить (сила запомнится). Двойной клик по полоске — 0" />
                             <c:SlashSlider x:Name="DenoiseS" Grid.Row="1" Grid.Column="2" Label="ИИ-ШУМОДАВ" Switchable="True" IsOn="False"
                                            Minimum="0" Maximum="100" Default="100" Step="5"
                                            Hint="Нейросеть убирает клавиатуру, вентиляторы, гул и шум улицы даже пока ты говоришь, голос оставляет (задержка 10 мс, нужно 48 кГц в Voicemeeter). Клик по подписи — включить / выключить. 100 % — убрать всё, 60–80 % — голос естественнее. Двойной клик по полоске — 100 %" />
@@ -154,7 +154,7 @@
                                            Hint="Выравнивает громкость: тихое громче, крик тише. «СРЕДНЕ» (4–5) — норм. Двойной клик — выключить" />
                             <c:SlashSlider x:Name="ToneS" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="3" Label="ТЕМБР"
                                            Minimum="-5" Maximum="5" Default="0" Step="0.5"
-                                           Bipolar="True" Hint="Влево — теплее и глуше, вправо — ярче и разборчивее. Двойной клик — ровно" />
+                                           Bipolar="True" Switchable="True" Hint="Влево — теплее и глуше, вправо — ярче и разборчивее. Клик по подписи — выключить / включить (положение запомнится). Двойной клик по полоске — ровно" />
                         </Grid>
 
                         
