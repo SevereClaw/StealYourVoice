@@ -136,6 +136,12 @@ public sealed class Settings
     /// <summary>How much of the cleaned voice goes out, 0..1 (the rest is the original): below 1 sounds more natural.</summary>
     public float DenoiseMix { get; set; } = 1f;
 
+    /// <summary>Шумодав (gate) и тембр выключены переключателем на подписи; значение ползунка запомнено на потом.</summary>
+    public bool GateOff { get; set; }
+    public float GateKeep { get; set; } = 3f;
+    public bool ToneOff { get; set; }
+    public float ToneKeep { get; set; }
+
     // voice changer
     public bool FxOn { get; set; }
     public string FxVoice { get; set; } = "ДЕМОН";

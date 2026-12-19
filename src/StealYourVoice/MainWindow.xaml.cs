@@ -66,9 +66,9 @@ public partial class MainWindow : Window
         // mic strip
         InitMicSliderText();
         GainS.ValueChanged += v => _vm.Set(S("Gain"), (float)v);
-        GateS.ValueChanged += v => _vm.Set(S("Gate"), (float)v);
+        GateS.ValueChanged += v => { GateTouched(); _vm.Set(S("Gate"), (float)v); };
         CompS.ValueChanged += v => _vm.Set(S("Comp"), (float)v);
-        ToneS.ValueChanged += v => _vm.Set(S("Color_x"), (float)(v / 10.0));
+        ToneS.ValueChanged += v => { ToneTouched(); _vm.Set(S("Color_x"), (float)(v / 10.0)); };
         MonoT.Click += t => _vm.Set(S("Mono"), t.IsChecked ? 1 : 0);
         MuteT.Click += t => { _vm.Set(S("Mute"), t.IsChecked ? 1 : 0); UpdateTrayMute(); };
         A1T.Click += t =>
@@ -103,6 +103,7 @@ public partial class MainWindow : Window
         InitTour();
         InitGameVolume();
         InitDenoise();
+        InitMicSwitches();
         InitListen();
         InitClipWarn();
 
@@ -272,9 +273,9 @@ public partial class MainWindow : Window
         if (!_vm.IsConnected) return;
 
         SetSlider(GainS, _vm.Get(S("Gain")));
-        SetSlider(GateS, _vm.Get(S("Gate")));
+        RefreshGate();
         SetSlider(CompS, _vm.Get(S("Comp")));
-        SetSlider(ToneS, _vm.Get(S("Color_x")) * 10.0);
+        RefreshTone();
         MonoT.IsChecked = _vm.Get(S("Mono")) >= 0.5f;
         MuteT.IsChecked = _vm.Get(S("Mute")) >= 0.5f;
         A1T.IsChecked = _vm.Get(S("A1")) >= 0.5f;
