@@ -39,6 +39,11 @@ public sealed class SpeakersOverlay : Window
         public StatusIcon MuteIcon = null!;
         public ScaleTransform MutePop = null!;
         public int LastVol = -1;
+        public ScaleTransform VolOpen = null!; // slides the read-out open / shut (layout scale, so the plate widens smoothly)
+        public double VolShown = -1;           // what the number and bar show right now, gliding towards VolTarget
+        public int VolTarget;
+        public bool VolUp = true;
+        public bool VolClosing;
     }
 
     private static readonly Brush MuteShade = P5.Freeze(new SolidColorBrush(Color.FromArgb(0xB4, 0x0A, 0x0A, 0x0A)));
@@ -100,8 +105,13 @@ public sealed class SpeakersOverlay : Window
         _volTimer.Tick += (_, _) =>
         {
             _volTimer.Stop();
-            if (_volShownFor != null && _rows.TryGetValue(_volShownFor, out var r)) r.VolPanel.Visibility = Visibility.Collapsed;
+            if (_volShownFor != null && _rows.TryGetValue(_volShownFor, out var r)) CloseVolume(r);
             _volShownFor = null;
+        };
+        Closed += (_, _) =>
+        {
+            if (_volTicking) CompositionTarget.Rendering -= VolFrame;
+            _volTicking = false;
         };
     }
 
@@ -363,27 +373,96 @@ public sealed class SpeakersOverlay : Window
     public void ShowVolume(string id, int percent)
     {
         if (_volShownFor != null && _volShownFor != id && _rows.TryGetValue(_volShownFor, out var old))
-            old.VolPanel.Visibility = Visibility.Collapsed;
+            CloseVolume(old);
         if (!_rows.TryGetValue(id, out var row)) return;
 
         bool up = row.LastVol < 0 || percent >= row.LastVol;
         row.LastVol = percent;
-        row.VolText.Text = (up ? "▲ " : "▼ ") + percent + "%";
+        row.VolUp = up;
         row.VolText.Foreground = up ? P5.Red : P5.White;
-        row.VolPanel.Visibility = Visibility.Visible;
+        row.VolTarget = percent;
+        if (row.VolShown < 0) row.VolShown = percent; // first time: no count-up from nowhere
+        DrawVolume(row);
+        OpenVolume(row);
+        StartVolTicker();
 
-        row.VolFill.BeginAnimation(ScaleTransform.ScaleXProperty,
-            new DoubleAnimation(Math.Clamp(percent / 200.0, 0, 1), TimeSpan.FromMilliseconds(160))
-                { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-
-        var pop = new DoubleAnimation(up ? 1.35 : 0.75, 1.0, TimeSpan.FromMilliseconds(190))
-            { EasingFunction = new BackEase { Amplitude = 0.7, EasingMode = EasingMode.EaseOut } };
+        var pop = new DoubleAnimation(up ? 1.18 : 0.88, 1.0, TimeSpan.FromMilliseconds(260))
+            { EasingFunction = new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut } };
         row.VolPop.BeginAnimation(ScaleTransform.ScaleXProperty, pop);
         row.VolPop.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
 
         _volShownFor = id;
         _volTimer.Stop();
         _volTimer.Start();
+    }
+
+    // ── smooth volume read-out: the number counts and the bar glides, frame by frame ──
+
+    private bool _volTicking;
+    private DateTime _volLastFrame;
+
+    private void StartVolTicker()
+    {
+        if (_volTicking) return;
+        _volTicking = true;
+        _volLastFrame = DateTime.Now;
+        CompositionTarget.Rendering += VolFrame;
+    }
+
+    private void VolFrame(object? sender, EventArgs e)
+    {
+        var now = DateTime.Now;
+        double dt = Math.Clamp((now - _volLastFrame).TotalSeconds, 0, 0.1);
+        _volLastFrame = now;
+        double k = 1 - Math.Exp(-dt / 0.09); // ~90 ms time constant: quick but never a jump, whatever the frame rate
+
+        bool busy = false;
+        foreach (var row in _rows.Values)
+        {
+            if (row.VolShown < 0) continue;
+            double d = row.VolTarget - row.VolShown;
+            if (Math.Abs(d) < 0.25)
+            {
+                if (row.VolShown != row.VolTarget) { row.VolShown = row.VolTarget; DrawVolume(row); }
+                continue;
+            }
+            row.VolShown += d * k;
+            DrawVolume(row);
+            busy = true;
+        }
+        if (!busy)
+        {
+            CompositionTarget.Rendering -= VolFrame;
+            _volTicking = false;
+        }
+    }
+
+    private static void DrawVolume(Row row)
+    {
+        row.VolFill.ScaleX = Math.Clamp(row.VolShown / 200.0, 0, 1);
+        row.VolText.Text = (row.VolUp ? "▲ " : "▼ ") + Math.Round(row.VolShown) + "%";
+    }
+
+    private static void OpenVolume(Row row)
+    {
+        bool wasShut = row.VolPanel.Visibility != Visibility.Visible || row.VolClosing;
+        row.VolClosing = false;
+        row.VolPanel.Visibility = Visibility.Visible;
+        if (!wasShut) return;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        row.VolOpen.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
+        row.VolPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)));
+    }
+
+    private static void CloseVolume(Row row)
+    {
+        if (row.VolPanel.Visibility != Visibility.Visible || row.VolClosing) return;
+        row.VolClosing = true;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
+        var shut = new DoubleAnimation(0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease };
+        shut.Completed += (_, _) => { if (row.VolClosing) row.VolPanel.Visibility = Visibility.Collapsed; };
+        row.VolOpen.BeginAnimation(ScaleTransform.ScaleXProperty, shut);
+        row.VolPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(200)));
     }
 
     /// <summary>
@@ -559,7 +638,8 @@ public sealed class SpeakersOverlay : Window
         });
         // the 100% mark
         bar.Children.Add(new Border { Width = 2, Background = P5.White, HorizontalAlignment = HorizontalAlignment.Center });
-        row.VolPanel = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed };
+        row.VolOpen = new ScaleTransform(0, 1);
+        row.VolPanel = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed, Opacity = 0, LayoutTransform = row.VolOpen };
         row.VolPanel.Children.Add(bar);
         row.VolPanel.Children.Add(row.VolText);
         line.Children.Add(row.VolPanel);
