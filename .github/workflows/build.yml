@@ -67,6 +67,17 @@ jobs:
           }
           if (Test-Path zones.png.err) { Get-Content zones.png.err }
 
+      - name: Tray menu picture (build check)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Start-Process -FilePath out/StealYourVoice.exe -ArgumentList '--render-tray', "$PWD/tray.png" -Wait
+          if (Test-Path tray.png) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("tray.png"))
+            for ($i = 0; $i -lt $b.Length; $i += 20000) { "TRAY_PART $([int]($i / 20000)) " + $b.Substring($i, [Math]::Min(20000, $b.Length - $i)) }
+          }
+          if (Test-Path tray.png.err) { Get-Content tray.png.err }
+
       - name: Read version
         id: ver
         shell: pwsh

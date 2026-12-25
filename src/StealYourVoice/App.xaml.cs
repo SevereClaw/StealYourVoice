@@ -27,6 +27,16 @@ public partial class App : Application
             return;
         }
 
+        // build check: the tray menu as a picture
+        int ti = Array.IndexOf(e.Args, "--render-tray");
+        if (ti >= 0 && ti + 1 < e.Args.Length)
+        {
+            try { TrayMenu.RenderPreview(e.Args[ti + 1]); }
+            catch (Exception ex) { System.IO.File.WriteAllText(e.Args[ti + 1] + ".err", ex.ToString()); }
+            Shutdown();
+            return;
+        }
+
         int di = Array.IndexOf(e.Args, "--selftest-denoise");
         if (di >= 0 && di + 1 < e.Args.Length)
         {

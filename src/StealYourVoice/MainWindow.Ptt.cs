@@ -157,11 +157,7 @@ public partial class MainWindow
         PttBtn.Text = _settings.PttVk == 0 ? "НАЖМИ И ГОВОРИ: ВЫКЛ"
             : _settings.PttOn ? $"НАЖМИ И ГОВОРИ: {PttKeyName(_settings.PttVk)}"
             : $"НАЖМИ И ГОВОРИ: {PttKeyName(_settings.PttVk)} (ПАУЗА)";
-        if (_trayPtt != null)
-        {
-            _trayPtt.Enabled = _settings.PttVk != 0;
-            _trayPtt.Checked = PttActive;
-        }
+        RefreshTrayMenu();
     }
 
     private void StartPttCapture()

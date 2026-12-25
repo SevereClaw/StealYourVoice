@@ -17,8 +17,8 @@ public partial class MainWindow : Window
     private readonly VmClient _vm = new();
     private readonly DispatcherTimer _timer;
     private System.Windows.Forms.NotifyIcon? _tray;
-    private System.Windows.Forms.ToolStripMenuItem? _trayMute;
-    private System.Windows.Forms.ToolStripMenuItem? _trayPtt;
+    private TrayMenu? _trayMenu;
+    private TrayItem? _trayMute, _trayPtt, _trayRec;
     private int _strip;
     private int _tick;
     private bool _exiting;
@@ -1018,16 +1018,17 @@ public partial class MainWindow : Window
         }
         catch { /* ignore */ }
 
-        var menu = new System.Windows.Forms.ContextMenuStrip();
-        menu.Items.Add("Показать", null, (_, _) => ShowFromTray());
-        _trayMute = new System.Windows.Forms.ToolStripMenuItem("Выключить микрофон", null, (_, _) => ToggleMute());
-        menu.Items.Add(_trayMute);
-        _trayPtt = new System.Windows.Forms.ToolStripMenuItem("Нажми и говори", null, (_, _) => TogglePttMode());
-        menu.Items.Add(_trayPtt);
-        _trayRec = new System.Windows.Forms.ToolStripMenuItem("Записывать разговор", null, (_, _) => ToggleRecording());
-        menu.Items.Add(_trayRec);
-        menu.Items.Add("Открыть Voicemeeter", null, (_, _) => _vm.Script("Command.Show=1;"));
-        menu.Items.Add("Папка со своими звуками", null, (_, _) =>
+        var version = $"v{Updater.Current.Major}.{Updater.Current.Minor}.{Math.Max(Updater.Current.Build, 0)}";
+        var menu = _trayMenu = new TrayMenu();
+        menu.Add(TrayItemKind.Header, "STEAL YOUR VOICE").Tail = version;
+        menu.Add(TrayItemKind.Action, "ОТКРЫТЬ ПАНЕЛЬ", ShowFromTray);
+        menu.Add(TrayItemKind.Section, "ГОЛОС");
+        _trayMute = menu.Add(TrayItemKind.Switch, "МИКРОФОН", ToggleMute);
+        _trayPtt = menu.Add(TrayItemKind.Switch, "НАЖМИ И ГОВОРИ", TogglePttMode);
+        _trayRec = menu.Add(TrayItemKind.Switch, "ЗАПИСЬ РАЗГОВОРА", ToggleRecording);
+        menu.Add(TrayItemKind.Section, "ПРОГРАММА");
+        menu.Add(TrayItemKind.Action, "ОТКРЫТЬ VOICEMEETER", () => _vm.Script("Command.Show=1;"));
+        menu.Add(TrayItemKind.Action, "ПАПКА СО СВОИМИ ЗВУКАМИ", () =>
         {
             try
             {
@@ -1036,22 +1037,39 @@ public partial class MainWindow : Window
             }
             catch { /* ignore */ }
         });
-        menu.Items.Add("Проверить обновления", null, async (_, _) => { ShowFromTray(); await CheckForUpdates(true); });
-        menu.Items.Add("Перезагрузить звуки", null, (_, _) => { Audio.Sfx.Load(); Audio.Sfx.Play("confirm"); });
-        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-        menu.Items.Add("Выход", null, (_, _) => ExitApp());
+        menu.Add(TrayItemKind.Action, "ПЕРЕЗАГРУЗИТЬ ЗВУКИ", () => { Audio.Sfx.Load(); Audio.Sfx.Play("confirm"); });
+        menu.Add(TrayItemKind.Action, "ПРОВЕРИТЬ ОБНОВЛЕНИЯ", async () => { ShowFromTray(); await CheckForUpdates(true); });
+        menu.Add(TrayItemKind.Exit, "ВЫХОД", ExitApp);
 
         _tray = new System.Windows.Forms.NotifyIcon
         {
             Icon = icon ?? System.Drawing.SystemIcons.Application,
-            Text = $"Steal Your Voice v{Updater.Current.Major}.{Updater.Current.Minor}.{Math.Max(Updater.Current.Build, 0)}",
-            ContextMenuStrip = menu,
+            Text = "Steal Your Voice " + version,
             Visible = true
         };
         _tray.MouseClick += (_, e) =>
         {
             if (e.Button == System.Windows.Forms.MouseButtons.Left) ShowFromTray();
+            else if (e.Button == System.Windows.Forms.MouseButtons.Right)
+            {
+                RefreshTrayMenu();
+                _trayMenu?.OpenAtMouse();
+            }
         };
+    }
+
+    /// <summary>Switches in the tray menu show what is on right now.</summary>
+    private void RefreshTrayMenu()
+    {
+        if (_trayMute == null || _trayPtt == null || _trayRec == null) return;
+        _trayMute.IsEnabled = _vm.IsConnected;
+        _trayMute.On = !MuteT.IsChecked;
+        _trayPtt.IsEnabled = _settings.PttVk != 0;
+        _trayPtt.On = PttActive;
+        _trayPtt.Tail = _settings.PttVk == 0 ? "НЕТ КЛАВИШИ" : PttKeyName(_settings.PttVk);
+        _trayRec.IsEnabled = !_recSaving && (_vm.IsConnected || _rec != null);
+        _trayRec.On = _rec != null;
+        _trayRec.Tail = _recSaving ? "СОХРАНЯЮ" : _rec != null ? $"{_rec.Length:h\\:mm\\:ss}" : "";
     }
 
     private void ToggleMute()
@@ -1073,8 +1091,7 @@ public partial class MainWindow : Window
     private void UpdateTrayMute()
     {
         UpdateSpeakers(); // your own row shows the crossed-out mic
-        if (_trayMute == null) return;
-        _trayMute.Text = MuteT.IsChecked ? "Включить микрофон" : "Выключить микрофон";
+        RefreshTrayMenu();
     }
 
     private void HideToTray()
@@ -1150,6 +1167,7 @@ public partial class MainWindow : Window
         _mouseHook?.Dispose();
         _joinToast?.Close();
         _presetToast?.Close();
+        if (_trayMenu != null) _trayMenu.IsOpen = false;
         if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
         _vm.Dispose();
         base.OnClosed(e);

@@ -15,7 +15,6 @@ public partial class MainWindow
     private TalkRecorder? _rec;
     private bool _recSaving;
     private DateTime _recDiskCheck = DateTime.MinValue;
-    private System.Windows.Forms.ToolStripMenuItem? _trayRec;
 
     private static string RecordsDir =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "Steal Your Voice");
@@ -151,10 +150,6 @@ public partial class MainWindow
         else if (_rec != null) RecBtn.Text = $"■ СТОП  {_rec.Length:h\\:mm\\:ss}";
         else RecBtn.Text = "● ЗАПИСЬ РАЗГОВОРА";
         RecBtn.IsChecked = _rec != null;
-        if (_trayRec != null)
-        {
-            _trayRec.Checked = _rec != null;
-            _trayRec.Enabled = !_recSaving;
-        }
+        RefreshTrayMenu();
     }
 }
