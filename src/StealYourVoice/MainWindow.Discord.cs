@@ -28,6 +28,10 @@ public partial class MainWindow
 
     private DiscordRpc? _dc;
     private bool _dcBusy, _dcAuthed, _dcNeedsManual, _dcPolling, _dcSettingsDirty;
+    private bool _dcShowForm;           // the saved ID / secret don't work: show the setup form again
+    private int _dcFails;               // failed background attempts in a row (the pause between them grows)
+    private string _dcLastLogged = "";
+    private DateTime _dcForgetAsked = DateTime.MinValue;
     private string _dcStatus = "";
     private string? _dcUserId, _dcChannelId;
     private DateTime _dcNextTry = DateTime.MinValue, _dcLastTouch = DateTime.MinValue;
@@ -72,6 +76,7 @@ public partial class MainWindow
         FriendsBtn.Click += _ =>
         {
             DcIdBox.Text = _settings.DiscordClientId;
+            DcForgetCancel();
             DcRender();
             ShowOverlay(FriendsOverlay);
         };
@@ -109,17 +114,28 @@ public partial class MainWindow
             if (id != _settings.DiscordClientId) DcForgetTokens();
             _settings.DiscordClientId = id;
             if (secret.Length > 0) _settings.DiscordSecretEnc = Secrets.Protect(secret);
-            _settings.Save();
+            _settings.Flush();
             DcSecretBox.Password = "";
+            _dcFails = 0;
             await DcConnect(true);
         };
         DcForgetBtn.Click += _ =>
         {
+            // the button sits in one row with «ЗАКРЫТЬ»: one stray click must not wipe the keys
+            if ((DateTime.Now - _dcForgetAsked).TotalSeconds > 5)
+            {
+                _dcForgetAsked = DateTime.Now;
+                DcForgetBtn.Text = "ТОЧНО УДАЛИТЬ?";
+                return;
+            }
+            DcForgetCancel();
+            _dcShowForm = _dcNeedsManual = false;
             DcDrop();
             DcForgetTokens();
             _settings.DiscordClientId = "";
             _settings.DiscordSecretEnc = "";
-            _settings.Save();
+            _settings.Flush();
+            Log.Info("Discord: ключи удалены кнопкой «СБРОСИТЬ КЛЮЧИ»");
             DcIdBox.Text = "";
             _dcStatus = "КЛЮЧИ УДАЛЕНЫ";
             DcRender();
@@ -166,6 +182,12 @@ public partial class MainWindow
         DcRender();
     }
 
+    private void DcForgetCancel()
+    {
+        _dcForgetAsked = DateTime.MinValue;
+        DcForgetBtn.Text = "СБРОСИТЬ КЛЮЧИ";
+    }
+
     private void DcForgetTokens()
     {
         _settings.DiscordAccessEnc = "";
@@ -178,6 +200,7 @@ public partial class MainWindow
     {
         if (_tick % 60 != 0) return;
         if (_dcSettingsDirty && (DateTime.Now - _dcLastTouch).TotalSeconds > 1) { _dcSettingsDirty = false; _settings.Save(); }
+        if (_dcForgetAsked != DateTime.MinValue && (DateTime.Now - _dcForgetAsked).TotalSeconds > 5) DcForgetCancel();
         if (!DcConfigured || _dcBusy) return;
 
         if (_dcAuthed) { _ = DcPoll(); return; }
@@ -230,35 +253,57 @@ public partial class MainWindow
             {
                 var err = dc.LastError;
                 dc.Dispose();
-                bool notRunning = err == "Discord не запущен";
-                _dcStatus = notRunning ? "DISCORD НЕ ЗАПУЩЕН — ЖДУ ЕГО" : "DISCORD ОТКАЗАЛ: " + err.ToUpperInvariant();
-                if (!notRunning) _dcNeedsManual = true; // e.g. wrong client id — retrying won't help
-                _dcNextTry = DateTime.Now.AddSeconds(15);
+                if (err == "Discord не запущен")
+                {
+                    _dcStatus = "DISCORD НЕ ЗАПУЩЕН — ЖДУ ЕГО";
+                    _dcNextTry = DateTime.Now.AddSeconds(15);
+                }
+                // wrong client id: retrying won't help — unless this id has worked before, then Discord is just not itself yet
+                else if (dc.CloseCode == DiscordRpc.CloseInvalidClientId && string.IsNullOrEmpty(_settings.DiscordRefreshEnc))
+                    DcStop("DISCORD НЕ ЗНАЕТ ТАКОЙ CLIENT ID — ПРОВЕРЬ ЕГО", showForm: true);
+                else DcRetryLater(err);
                 return;
             }
             _dc = dc;
 
             JsonElement auth = default;
-            bool ok = false;
+            bool ok = false, refreshed = false;
 
             var token = _settings.DiscordTokenExpires > DateTime.UtcNow.AddMinutes(5)
                 ? Secrets.Unprotect(_settings.DiscordAccessEnc) : "";
-            if (token.Length == 0 && !string.IsNullOrEmpty(_settings.DiscordRefreshEnc) && await DcRefresh() == null)
-                token = Secrets.Unprotect(_settings.DiscordAccessEnc);
-
-            if (token.Length > 0)
+            while (true)
             {
-                try { auth = await dc.Command("AUTHENTICATE", new Dictionary<string, object> { ["access_token"] = token }); ok = true; }
-                catch { /* stale token */ }
+                if (token.Length == 0)
+                {
+                    if (refreshed || Secrets.Unprotect(_settings.DiscordRefreshEnc).Length == 0) break;
+                    var (err, refused) = await DcRefresh();
+                    if (refused == "invalid_client")
+                    {
+                        DcDrop();
+                        DcStop("CLIENT SECRET БОЛЬШЕ НЕ ПОДХОДИТ — ВСТАВЬ НОВЫЙ С ПОРТАЛА", showForm: true);
+                        return;
+                    }
+                    if (refused != null) break;                    // the permission is gone: ask for it again
+                    if (err != null) throw new System.IO.IOException(err); // no network yet etc.: the permission is still good
+                    refreshed = true;
+                    token = Secrets.Unprotect(_settings.DiscordAccessEnc);
+                    if (token.Length == 0) break;
+                }
+                try
+                {
+                    auth = await dc.Command("AUTHENTICATE", new Dictionary<string, object> { ["access_token"] = token });
+                    ok = true;
+                    break;
+                }
+                catch (DiscordRefusedException) { token = ""; } // stale token: refresh it once and try again
             }
 
             if (!ok)
             {
                 if (!interactive)
                 {
-                    _dcNeedsManual = true;
-                    _dcStatus = "НУЖНО РАЗРЕШЕНИЕ — НАЖМИ «ПОДКЛЮЧИТЬ»";
                     DcDrop();
+                    DcStop("НУЖНО РАЗРЕШЕНИЕ — НАЖМИ «ПОДКЛЮЧИТЬ»", showForm: false);
                     return;
                 }
 
@@ -270,7 +315,7 @@ public partial class MainWindow
                 var code = DiscordRpc.Str(res, "code");
                 if (code == null) throw new InvalidOperationException("Discord не вернул код");
 
-                var err = await DcTokenRequest(new Dictionary<string, string>
+                var (err, _) = await DcTokenRequest(new Dictionary<string, string>
                 {
                     ["grant_type"] = "authorization_code", ["code"] = code, ["redirect_uri"] = DcRedirect
                 });
@@ -280,10 +325,13 @@ public partial class MainWindow
                     { ["access_token"] = Secrets.Unprotect(_settings.DiscordAccessEnc) });
             }
 
+            if (_dc != dc) throw new System.IO.IOException("Discord отключился");
             if (auth.ValueKind == JsonValueKind.Object && auth.TryGetProperty("user", out var u))
                 _dcUserId = DiscordRpc.Str(u, "id");
             _dcAuthed = true;
-            _dcNeedsManual = false;
+            _dcNeedsManual = _dcShowForm = false;
+            _dcFails = 0;
+            _dcLastLogged = "";
             _dcStatus = "ПОДКЛЮЧЕНО";
             Audio.Sfx.Play("confirm");
             _ = DcPoll();
@@ -291,8 +339,9 @@ public partial class MainWindow
         catch (Exception ex)
         {
             DcDrop();
-            _dcNeedsManual = true;
-            _dcStatus = "НЕ ВЫШЛО: " + ex.Message.ToUpperInvariant();
+            // Discord is still starting, the PC has no network yet...: the keys are fine, keep trying
+            if (!interactive || ex is System.IO.IOException or TimeoutException) DcRetryLater(ex.Message);
+            else DcStop("НЕ ВЫШЛО: " + ex.Message.ToUpperInvariant(), showForm: true);
         }
         finally
         {
@@ -301,13 +350,42 @@ public partial class MainWindow
         }
     }
 
-    private Task<string?> DcRefresh() => DcTokenRequest(new Dictionary<string, string>
+    /// <summary>A passing failure: try again by itself, in 15 s at first and then less and less often (up to 5 min).</summary>
+    private void DcRetryLater(string why)
+    {
+        _dcNeedsManual = false;
+        _dcNextTry = DateTime.Now.AddSeconds(Math.Min(300, 15 << Math.Min(_dcFails++, 5)));
+        _dcStatus = "ПОКА НЕ ВЫШЛО, ПОПРОБУЮ ЕЩЁ РАЗ САМ: " + why.ToUpperInvariant();
+        DcLog(why);
+    }
+
+    /// <summary>Only the user can fix this one: stop trying until «ПОДКЛЮЧИТЬ» is pressed.</summary>
+    private void DcStop(string status, bool showForm)
+    {
+        _dcNeedsManual = true;
+        _dcShowForm = showForm;
+        _dcStatus = status;
+        DcLog(status);
+    }
+
+    private void DcLog(string what)
+    {
+        if (what == _dcLastLogged) return; // the same failure over and over is one line
+        _dcLastLogged = what;
+        Log.Warn("Discord: " + what);
+    }
+
+    private Task<(string? Error, string? Refused)> DcRefresh() => DcTokenRequest(new Dictionary<string, string>
     {
         ["grant_type"] = "refresh_token", ["refresh_token"] = Secrets.Unprotect(_settings.DiscordRefreshEnc)
     });
 
-    /// <summary>Returns null on success, otherwise an error text.</summary>
-    private async Task<string?> DcTokenRequest(Dictionary<string, string> form)
+    /// <summary>
+    /// Error = null on success, otherwise what to show. Refused is set only when Discord itself turned us down:
+    /// "invalid_client" is the ID / secret, anything else is the permission. Null = no network, Discord is down or
+    /// asks to slow down: worth another try later.
+    /// </summary>
+    private async Task<(string? Error, string? Refused)> DcTokenRequest(Dictionary<string, string> form)
     {
         form["client_id"] = _settings.DiscordClientId;
         form["client_secret"] = Secrets.Unprotect(_settings.DiscordSecretEnc);
@@ -318,19 +396,25 @@ public partial class MainWindow
             using var doc = JsonDocument.Parse(body);
             var r = doc.RootElement;
             if (!resp.IsSuccessStatusCode)
-                return "discord: " + (DiscordRpc.Str(r, "error_description") ?? DiscordRpc.Str(r, "error") ?? $"HTTP {(int)resp.StatusCode}") +
-                       " (проверь secret и redirect http://localhost)";
+            {
+                var code = DiscordRpc.Str(r, "error");
+                var why = "discord: " + (DiscordRpc.Str(r, "error_description") ?? code ?? $"HTTP {(int)resp.StatusCode}");
+                if ((int)resp.StatusCode is < 400 or >= 500 or 408 or 429) return (why, null);
+                return (why + " (проверь secret и redirect http://localhost)", code ?? "refused");
+            }
 
-            _settings.DiscordAccessEnc = Secrets.Protect(DiscordRpc.Str(r, "access_token") ?? "");
-            _settings.DiscordRefreshEnc = Secrets.Protect(DiscordRpc.Str(r, "refresh_token") ?? "");
+            var access = DiscordRpc.Str(r, "access_token");
+            if (access == null) return ("discord.com не прислал разрешение", null);
+            _settings.DiscordAccessEnc = Secrets.Protect(access);
+            if (DiscordRpc.Str(r, "refresh_token") is { } refresh) _settings.DiscordRefreshEnc = Secrets.Protect(refresh);
             var secs = r.TryGetProperty("expires_in", out var e) && e.ValueKind == JsonValueKind.Number ? e.GetInt32() : 3600;
             _settings.DiscordTokenExpires = DateTime.UtcNow.AddSeconds(secs);
-            _settings.Save();
-            return null;
+            _settings.Flush(); // right now: Discord has already cancelled the previous refresh token
+            return (null, null);
         }
         catch (Exception ex)
         {
-            return "нет связи с discord.com (" + ex.Message + ")";
+            return ("нет связи с discord.com (" + ex.Message + ")", null);
         }
     }
 
@@ -1103,9 +1187,11 @@ public partial class MainWindow
     {
         DcStatusText.Text = _dcStatus;
         var setup = _dcAuthed ? Visibility.Collapsed : Visibility.Visible;
-        DcSetupPanel.Visibility = setup;
+        // keys are saved and nothing is wrong with them: no "create an app" form, it looks as if they were forgotten
+        var form = !_dcAuthed && (!DcConfigured || _dcShowForm) ? Visibility.Visible : Visibility.Collapsed;
+        DcSetupPanel.Visibility = form;
         DcConnectBtn.Visibility = setup;
-        DcPortalBtn.Visibility = setup;
+        DcPortalBtn.Visibility = form;
         DcForgetBtn.Visibility = DcConfigured ? Visibility.Visible : Visibility.Collapsed;
         DcViewPanel.Visibility = _dcAuthed ? Visibility.Visible : Visibility.Collapsed;
         DcSecretHint.Text = string.IsNullOrEmpty(_settings.DiscordSecretEnc)

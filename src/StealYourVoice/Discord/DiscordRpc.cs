@@ -11,6 +11,12 @@ using System.Threading.Tasks;
 
 namespace StealYourVoice.Discord;
 
+/// <summary>Discord answered a command with an error (unlike a timeout or a dead pipe, where it did not answer).</summary>
+public sealed class DiscordRefusedException : Exception
+{
+    public DiscordRefusedException(string message) : base(message) { }
+}
+
 /// <summary>Minimal client for Discord's local RPC server (named pipe discord-ipc-N).</summary>
 public sealed class DiscordRpc : IDisposable
 {
@@ -24,7 +30,11 @@ public sealed class DiscordRpc : IDisposable
     public event Action<string, JsonElement>? Event;
     public event Action? Disconnected;
 
+    public const int CloseInvalidClientId = 4000;
+
     public string LastError { get; private set; } = "";
+    /// <summary>Code Discord closed the connection with (0 = it didn't say).</summary>
+    public int CloseCode { get; private set; }
     public bool IsOpen => _pipe is { IsConnected: true };
 
     public async Task<bool> OpenAsync(string clientId)
@@ -111,6 +121,7 @@ public sealed class DiscordRpc : IDisposable
                     try
                     {
                         using var d = JsonDocument.Parse(buf);
+                        if (d.RootElement.TryGetProperty("code", out var c) && c.TryGetInt32(out var code)) CloseCode = code;
                         if (d.RootElement.TryGetProperty("message", out var m)) LastError = m.GetString() ?? "";
                     }
                     catch { /* ignore */ }
@@ -146,7 +157,7 @@ public sealed class DiscordRpc : IDisposable
         if (nonce != null && _pending.TryRemove(nonce, out var tcs))
         {
             if (evt == "ERROR")
-                tcs.TrySetException(new InvalidOperationException(
+                tcs.TrySetException(new DiscordRefusedException(
                     (data.ValueKind == JsonValueKind.Object ? Str(data, "message") : null) ?? "ошибка Discord"));
             else tcs.TrySetResult(data);
         }
