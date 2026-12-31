@@ -39,6 +39,27 @@ public class SlashSlider : FrameworkElement
         set { if (_isOn == value) return; _isOn = value; InvalidateVisual(); }
     }
 
+    private string? _problem;
+
+    /// <summary>Switched on, but not actually working: grey bar, «НЕ РАБОТАЕТ», and the reason in the tooltip. null = fine.</summary>
+    public string? Problem
+    {
+        get => _problem;
+        set
+        {
+            if (_problem == value) return;
+            _problem = value;
+            UpdateTip();
+            InvalidateVisual();
+        }
+    }
+
+    private void UpdateTip()
+    {
+        var tip = _problem ?? Hint;
+        ToolTip = string.IsNullOrEmpty(tip) ? null : tip;
+    }
+
     /// <summary>Raised when the user clicks the label tag of a Switchable slider (with the new state).</summary>
     public event Action<bool>? Switched;
 
@@ -69,7 +90,7 @@ public class SlashSlider : FrameworkElement
         Height = 60;
         Cursor = Cursors.Hand;
         Focusable = false;
-        Loaded += (_, _) => { if (!string.IsNullOrEmpty(Hint)) ToolTip = Hint; };
+        Loaded += (_, _) => UpdateTip();
     }
 
     private void SetFromUser(double v)
@@ -142,13 +163,15 @@ public class SlashSlider : FrameworkElement
         // Label tag: white slanted plate with black text
         // Fit label tag + value into the width: shrink the value first, then the label
         bool detailed = _hover || IsDragging;
+        bool dead = Switchable && (!_isOn || _problem != null); // off, or on but doing nothing
         var valStr = Switchable && !_isOn ? "ВЫКЛ"
+            : _problem != null && !IsDragging ? "НЕ РАБОТАЕТ"
             : Format != null ? Format(_value, detailed)
             : _value.ToString("F" + Decimals) + Unit;
         var labelText = Switchable ? (_isOn ? "● " : "○ ") + Label : Label;
         double valueSize = 22, labelSize = 13;
         var label = P5.Text(this, labelText, P5.HeavyItalic, labelSize, P5.Black);
-        var valBrush = Switchable && !_isOn ? P5.Grey : P5.White;
+        var valBrush = dead ? P5.Grey : P5.White;
         var val = P5.Text(this, valStr, P5.Impact, valueSize, valBrush);
         while (label.Width + 26 + val.Width + 12 > w && valueSize > 14)
             val = P5.Text(this, valStr, P5.Impact, --valueSize, valBrush);
@@ -187,7 +210,7 @@ public class SlashSlider : FrameworkElement
         else if (fillW > Slant + 1)
         {
             var inner = new Rect(r.Left + 3, r.Top + 3, Math.Max(fillW - 6, 1), r.Height - 6);
-            dc.DrawGeometry(Switchable && !_isOn ? P5.Grey : P5.Red, null, P5.Slant(inner, Slant - 2));
+            dc.DrawGeometry(dead ? P5.Grey : P5.Red, null, P5.Slant(inner, Slant - 2));
         }
 
         // Thumb: a white jagged slash

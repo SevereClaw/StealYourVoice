@@ -351,6 +351,7 @@ public partial class MainWindow
             else FxFailed();
         }
         else { _fx.Stop(); _fxFailed = false; }
+        RefreshDenoiseState();
     }
 
     private void FxFailed()
