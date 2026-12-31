@@ -30,7 +30,8 @@ public partial class MainWindow
             FitPanel(true);
             UpdatePanelSizeBtn();
         };
-        Loaded += (_, _) => FitPanel(true);
+        // after the first layout: a width set inside Loaded itself is lost while the window is still being sized
+        Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => FitPanel(true)));
         // content grew (more presets, more programs): shrink if needed, but never grow back by itself — the window would jump
         Root.SizeChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => FitPanel(false)));
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
@@ -51,17 +52,26 @@ public partial class MainWindow
         double k = target.TransformFromDevice.M11;
         var area = new Rect(px.Left * k, px.Top * k, px.Width * k, px.Height * k);
 
-        double natural = NaturalHeight();
-        if (natural < 100) return; // not laid out yet
-        double fit = Math.Min(_settings.PanelSize, Math.Min((area.Height - 8) / natural, (area.Width - 8) / BaseWidth));
-        fit = Math.Max(0.5, Math.Floor(fit * 100 + 0.001) / 100);
-        if (fit < _fit - 0.001 || (mayGrow && fit > _fit + 0.001))
+        // a few passes: at another scale the text wraps a little differently, so the height has to be asked again
+        for (int pass = 0; pass < 3; pass++)
         {
-            _fit = fit;
-            Root.LayoutTransform = fit > 0.999 ? Transform.Identity : new ScaleTransform(fit, fit);
-            Width = Math.Round(BaseWidth * fit);
             UpdateLayout();
+            double natural = NaturalHeight();
+            if (natural < 100) return; // not laid out yet
+            double fit = Math.Min(_settings.PanelSize, Math.Min((area.Height - 8) / natural, (area.Width - 8) / BaseWidth));
+            fit = Math.Max(0.5, Math.Floor(fit * 100 + 0.001) / 100);
+            bool change = fit < _fit - 0.001 || (mayGrow && pass == 0 && fit > _fit + 0.001);
+            if (change)
+            {
+                _fit = fit;
+                Root.LayoutTransform = fit > 0.999 ? Transform.Identity : new ScaleTransform(fit, fit);
+            }
+            double width = Math.Round(BaseWidth * _fit);
+            if (Math.Abs(Width - width) > 0.5) Width = width;
+            else if (Math.Abs(ActualWidth - width) > 1.5) { Width = width + 1; Width = width; } // the window didn't follow
+            else if (!change) break;
         }
+        UpdateLayout();
 
         // whole window on the screen, title first
         double left = Math.Max(area.Left, Math.Min(Left, area.Right - ActualWidth));
@@ -85,16 +95,19 @@ public partial class MainWindow
         DenoiseS.Problem = "проверка";
         Offline.Visibility = Visibility.Collapsed;
         var report = new System.Text.StringBuilder();
+        report.AppendLine($"окно при запуске: {ActualWidth:0}x{ActualHeight:0}, масштаб {_fit:0.00}");
+        FitPanel(true);
         for (int i = 0; i < _pages.Length; i++)
         {
             SwitchTab(i, false);
             UpdateLayout();
             var card = _pages[i];
+            Snap(Path.Combine(dir, $"{i}.jpg"));
             // Pages stretch to the tallest one, so ask every page for its own height
             card.Measure(new Size(BaseWidth - 56, double.PositiveInfinity));
             report.AppendLine($"{card.Name}: {card.DesiredSize.Height:0}");
-            Snap(Path.Combine(dir, $"{i}.jpg"));
         }
+        Pages.InvalidateMeasure();
         FitPanel(true);
         report.AppendLine($"окно при 100 %: {NaturalHeight():0}, масштаб {_fit:0.00}, сейчас {ActualWidth:0}x{ActualHeight:0}, " +
                           $"рабочая область {SystemParameters.WorkArea.Width:0}x{SystemParameters.WorkArea.Height:0}, верх {Top:0}");
