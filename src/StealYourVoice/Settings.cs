@@ -91,6 +91,10 @@ public sealed class Settings
 
     /// <summary>Last open tab of the main window.</summary>
     public int Tab { get; set; }
+    /// <summary>Size of the main window, 1 = 100 % (it gets smaller by itself on a low screen).</summary>
+    public double PanelSize { get; set; } = 1;
+    /// <summary>Build check: never touch the settings file.</summary>
+    internal static bool ReadOnly;
 
     /// <summary>Switching to / plugging in a mic turns on the preset that was saved with it.</summary>
     public bool MicPresetAuto { get; set; } = true;
@@ -351,6 +355,7 @@ public sealed class Settings
     public void Flush()
     {
         _pending = null;
+        if (ReadOnly) return;
         try
         {
             Directory.CreateDirectory(Dir);

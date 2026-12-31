@@ -90,6 +90,7 @@ public partial class MainWindow : Window
         InitTools();
         InitDucking();
         InitTabs();
+        InitFit();
         InitFx();
         InitExtras();
         InitMidnight();
@@ -1122,6 +1123,7 @@ public partial class MainWindow : Window
         Show();
         WindowState = WindowState.Normal;
         Activate();
+        FitPanel(true);
         if (wasHidden) PlayEntrance();
         if ((DateTime.Now - _lastUpdateCheck).TotalMinutes > 2) _ = CheckForUpdates(false);
     }
@@ -1144,6 +1146,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _timer.Stop();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         _ducker?.Restore();
         // the gate can't run without us — never leave Discord (with voices) flowing into the recording
         if (_settings.StreamsNoVoices && _vm.IsConnected && _vm.Type != VmType.Standard)
