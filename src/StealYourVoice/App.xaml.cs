@@ -48,6 +48,30 @@ public partial class App : Application
             return;
         }
 
+        // build check: every tab of the panel as a picture
+        int pi = Array.IndexOf(e.Args, "--render-panel");
+        if (pi >= 0 && pi + 1 < e.Args.Length)
+        {
+            var dir = e.Args[pi + 1];
+            Settings.ReadOnly = true;
+            try
+            {
+                var panel = new MainWindow();
+                panel.Show();
+                var wait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                wait.Tick += (_, _) =>
+                {
+                    wait.Stop();
+                    try { panel.RenderPages(dir); }
+                    catch (Exception ex) { System.IO.File.WriteAllText(dir + ".err", ex.ToString()); }
+                    Shutdown();
+                };
+                wait.Start();
+            }
+            catch (Exception ex) { System.IO.File.WriteAllText(dir + ".err", ex.ToString()); Shutdown(); }
+            return;
+        }
+
         bool updated = Array.IndexOf(e.Args, "--updated") >= 0;
         HookCrashes();
         Log.Info($"запуск v{Updater.Current.ToString(3)}{(updated ? " (после обновления)" : "")}, Windows {Environment.OSVersion.Version}");

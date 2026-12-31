@@ -78,6 +78,19 @@ jobs:
           }
           if (Test-Path tray.png.err) { Get-Content tray.png.err }
 
+      - name: Panel pictures (build check)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath out/StealYourVoice.exe -ArgumentList '--render-panel', "$PWD/panel" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); "панель не закрылась за минуту" }
+          if (Test-Path panel/report.txt) { Get-Content panel/report.txt -Encoding UTF8 }
+          foreach ($f in Get-ChildItem panel/*.jpg -ErrorAction SilentlyContinue) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            for ($i = 0; $i -lt $b.Length; $i += 20000) { "PANEL_PART $($f.BaseName) $([int]($i / 20000)) " + $b.Substring($i, [Math]::Min(20000, $b.Length - $i)) }
+          }
+          if (Test-Path panel.err) { Get-Content panel.err }
+
       - name: Read version
         id: ver
         shell: pwsh

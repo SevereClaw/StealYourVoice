@@ -44,6 +44,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- Title bar -->
@@ -58,30 +59,29 @@
                 <c:RansomTitle x:Name="TitleText" Text="STEAL YOUR VOICE" Seed="7" LetterSize="34" HorizontalAlignment="Left" />
             </DockPanel>
 
-            <!-- Status tag + tools -->
-            <DockPanel Grid.Row="1" Margin="0,10,0,4">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <c:SlashToggle x:Name="CalibBtn" Text="АВТОНАСТРОЙКА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="-1.5"
-                                   Hint="3 секунды тишины + 5 секунд голоса — и программа сама выставит громкость, шумодав и компрессор" />
-                    <c:SlashToggle x:Name="RecBtn" Text="● ЗАПИСЬ РАЗГОВОРА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="1"
-                                   Hint="Записать весь разговор в один MP3: твой голос (как его слышат друзья) + друзья из Discord. Ещё раз нажми — остановить и сохранить. Файлы — в «Музыка\Steal Your Voice\дата». ПКМ — открыть папку. Предупреди друзей, что пишешь" />
-                    <c:SlashToggle x:Name="ListenBtn" Text="ПОСЛУШАТЬ СЕБЯ" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="-0.5"
-                                   Hint="Запишу 5 секунд того, что слышат в Discord и записи (шина B1), и проиграю тебе в наушники" />
-                    <c:SlashToggle x:Name="DiagBtn" Text="ДИАГНОСТИКА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="1"
-                                   Hint="Найти типичные проблемы со звуком и микрофоном" />
-                </StackPanel>
-                <!-- long messages wrap onto a second line instead of being cut off by the buttons; a gap before them -->
-                <Border HorizontalAlignment="Left" VerticalAlignment="Center" Background="#F5F5F5" Padding="14,3,18,3" Margin="6,0,22,6">
-                    <Border.RenderTransform>
-                        <SkewTransform AngleX="-18" />
-                    </Border.RenderTransform>
-                    <TextBlock x:Name="StatusText" Text="ПОИСК VOICEMEETER..." FontFamily="Arial Black" FontSize="13" Foreground="#0A0A0A"
-                               TextWrapping="Wrap" />
-                </Border>
-            </DockPanel>
+            <!-- What's going on: one line of its own, so a long message never changes the window's height -->
+            <Border Grid.Row="1" HorizontalAlignment="Left" Background="#F5F5F5" Padding="14,3,18,3" Margin="6,8,6,8">
+                <Border.RenderTransform>
+                    <SkewTransform AngleX="-18" />
+                </Border.RenderTransform>
+                <TextBlock x:Name="StatusText" Text="ПОИСК VOICEMEETER..." FontFamily="Arial Black" FontSize="12" Foreground="#0A0A0A"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+            </Border>
+
+            <!-- Tools -->
+            <WrapPanel Grid.Row="2" Margin="2,0,0,0">
+                <c:SlashToggle x:Name="CalibBtn" Text="АВТОНАСТРОЙКА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="-1.5"
+                               Hint="3 секунды тишины + 5 секунд голоса — и программа сама выставит громкость, шумодав и компрессор" />
+                <c:SlashToggle x:Name="RecBtn" Text="● ЗАПИСЬ РАЗГОВОРА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="1"
+                               Hint="Записать весь разговор в один MP3: твой голос (как его слышат друзья) + друзья из Discord. Ещё раз нажми — остановить и сохранить. Файлы — в «Музыка\Steal Your Voice\дата». ПКМ — открыть папку. Предупреди друзей, что пишешь" />
+                <c:SlashToggle x:Name="ListenBtn" Text="ПОСЛУШАТЬ СЕБЯ" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="-0.5"
+                               Hint="Запишу 5 секунд того, что слышат в Discord и записи (шина B1), и проиграю тебе в наушники" />
+                <c:SlashToggle x:Name="DiagBtn" Text="ДИАГНОСТИКА" IsToggle="False" Sound="" FontSize="13" Height="34" Tilt="1"
+                               Hint="Найти типичные проблемы со звуком и микрофоном" />
+            </WrapPanel>
 
             <!-- Tabs -->
-            <WrapPanel x:Name="TabBar" Grid.Row="2" Margin="2,4,0,10">
+            <WrapPanel x:Name="TabBar" Grid.Row="3" Margin="2,4,0,8">
                 <c:SlashToggle x:Name="TabVoice" Text="ГОЛОС" Sound="" FontSize="16" Height="38" Tilt="-1.5" Hint="Микрофон, пресеты, запись" />
                 <c:SlashToggle x:Name="TabFx" Text="ЭФФЕКТЫ" Sound="" FontSize="16" Height="38" Tilt="-1" Hint="Изменение голоса: демон, робот, рация, эхо…" />
                 <c:SlashToggle x:Name="TabBoard" Text="САУНДБОРД" Sound="" FontSize="16" Height="38" Tilt="1.2" Hint="Звуки по кнопкам и клавишам — их слышат все в Discord" />
@@ -91,7 +91,7 @@
             </WrapPanel>
 
             <!-- Pages: inactive ones are Hidden (not Collapsed) so the window keeps the height of the tallest -->
-            <Grid x:Name="Pages" Grid.Row="3">
+            <Grid x:Name="Pages" Grid.Row="4">
                 <Grid x:Name="PageVoice"><Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="1.35*" />
@@ -464,7 +464,22 @@
                                            Hint="«Нажми и говори»: сколько держать клавишу, прежде чем микрофон включится. Короткое случайное нажатие (например, той же клавишей в игре) микрофон не откроет. 0 — сразу" />
                             <c:SlashSlider x:Name="PttOffDelayS" Label="РАЦИЯ: ЗАДЕРЖКА ВЫКЛЮЧЕНИЯ" Minimum="0" Maximum="2000" Default="250" Step="10" Unit=" мс" Decimals="0" Margin="0,8,0,0"
                                            Hint="«Нажми и говори»: сколько микрофон ещё работает после того, как отпустил клавишу — чтобы не обрезалось последнее слово. 0 — сразу" />
-                            <TextBlock Style="{StaticResource SubHeader}" Text="ПОВЕРХ ИГРЫ" Margin="0,14,0,6" />
+                            <TextBlock Style="{StaticResource SubHeader}" Text="VOICEMEETER" Margin="0,14,0,6" />
+                            <WrapPanel>
+                                <c:SlashToggle x:Name="ShowVmBtn" Text="VOICEMEETER" IsToggle="False" FontSize="12" Height="32"
+                                   Hint="Открыть окно Voicemeeter" />
+                                <c:SlashToggle x:Name="RestartBtn" Text="РЕСТАРТ ЗВУКА" IsToggle="False" FontSize="12" Height="32" Tilt="-1"
+                                   Hint="Restart Audio Engine — если звук заикается или пропал" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border></Grid>
+                    <Grid Grid.Column="2"><Border Style="{StaticResource Card}">
+                        <Border.RenderTransform>
+                            <RotateTransform Angle="1" />
+                        </Border.RenderTransform>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Header}" Text="ПАНЕЛЬ" />
+                            <TextBlock Style="{StaticResource SubHeader}" Text="ПОВЕРХ ИГРЫ" Margin="0,4,0,6" />
                             <WrapPanel>
                                 <c:SlashToggle x:Name="OverlayBtn" IsToggle="False" Text="ИНДИКАТОР: ВЫКЛ" FontSize="12" Height="32" Tilt="-1"
                                    Hint="Полоска уровня микрофона поверх игры: полупрозрачная, пока молчишь, яркая, когда говоришь или при MIC OFF. Shift + тащить — подвинуть, Shift + колёсико — размер, Ctrl + колёсико — громкость микрофона. Нажатие на кнопку — следующий угол" />
@@ -484,24 +499,8 @@
                                    Hint="Звуки интерфейса. Свои .wav (hover, click, confirm, cancel, whoosh, tab, preset) можно положить в папку звуков — см. меню иконки в трее" />
                                 <c:SlashToggle x:Name="AutostartT" Text="АВТОЗАПУСК" FontSize="12" Height="32" Tilt="-1"
                                    Hint="Запускаться вместе с Windows (сразу в трей)" />
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border></Grid>
-                    <Grid Grid.Column="2"><Border Style="{StaticResource Card}">
-                        <Border.RenderTransform>
-                            <RotateTransform Angle="1" />
-                        </Border.RenderTransform>
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource Header}" Text="СЕРВИС" FontSize="28" />
-                            <TextBlock Style="{StaticResource SubHeader}" Text="VOICEMEETER" Margin="0,4,0,6" />
-                            <WrapPanel>
-                                <c:SlashToggle x:Name="ShowVmBtn" Text="VOICEMEETER" IsToggle="False" FontSize="12" Height="32"
-                                   Hint="Открыть окно Voicemeeter" />
-                                <c:SlashToggle x:Name="RestartBtn" Text="РЕСТАРТ ЗВУКА" IsToggle="False" FontSize="12" Height="32" Tilt="-1"
-                                   Hint="Restart Audio Engine — если звук заикается или пропал" />
-                            </WrapPanel>
-                            <TextBlock Style="{StaticResource SubHeader}" Text="ОБНОВЛЕНИЯ" Margin="0,14,0,6" />
-                            <WrapPanel>
+                                <c:SlashToggle x:Name="PanelSizeBtn" IsToggle="False" Text="РАЗМЕР ОКНА: 100 %" FontSize="12" Height="32" Tilt="0.5"
+                                   Hint="Каждое нажатие — следующий размер окна: 100, 90, 80, 70 %. Если окно не помещается на экран, панель уменьшит его сама" />
                                 <c:SlashToggle x:Name="CheckUpdBtn" Text="ОБНОВЛЕНИЯ" IsToggle="False"
                                FontSize="12" Height="32" Tilt="-1"
                                Hint="Проверить, вышла ли новая версия, и сразу скачать её" />
