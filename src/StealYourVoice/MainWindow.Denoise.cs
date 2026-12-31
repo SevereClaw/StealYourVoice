@@ -16,7 +16,6 @@ public partial class MainWindow
         DenoiseS.Format = (v, _) => $"{v:0}%";
         if (!Denoiser.Available)
         {
-            _settings.Denoise = false;
             DenoiseS.IsOn = false;
             DenoiseS.IsEnabled = false;
             DenoiseS.Opacity = 0.45;
@@ -49,11 +48,15 @@ public partial class MainWindow
         SyncFxEngine();
         PushFxParams();
         if (!on) { StatusText.Text = "ИИ-ШУМОДАВ ВЫКЛЮЧЕН"; return; }
-        if (!_settings.Denoise) return; // Voicemeeter refused the insert: SyncFxEngine already said why
-        StatusText.Text = _fx.Registered && !_fx.DenoiseRateOk
-            ? $"ИИ-ШУМОДАВУ НУЖНО 48 кГц, А VOICEMEETER РАБОТАЕТ НА {_fx.SampleRate / 1000.0:0.#} кГц — ПОМЕНЯЙ В ДИАГНОСТИКЕ"
+        if (!_vm.IsConnected) { StatusText.Text = "ИИ-ШУМОДАВ ВКЛЮЧИТСЯ, КОГДА ЗАПУСТИТСЯ VOICEMEETER"; return; }
+        if (!_fx.Registered) return; // Voicemeeter refused the insert: SyncFxEngine already said why
+        StatusText.Text = !_fx.DenoiseRateOk
+            ? DenoiseRateText()
             : $"ИИ-ШУМОДАВ ВКЛЮЧЁН ({Math.Round(_settings.DenoiseMix * 100)} %): КЛАВИАТУРА, ВЕНТИЛЯТОРЫ И ГУЛ НЕ ПОПАДУТ В МИКРОФОН";
     }
+
+    private string DenoiseRateText() =>
+        $"ИИ-ШУМОДАВУ НУЖНО 48 кГц, А VOICEMEETER РАБОТАЕТ НА {_fx.SampleRate / 1000.0:0.#} кГц — ПОМЕНЯЙ В ДИАГНОСТИКЕ";
 
     /// <summary>From a preset: switch on / off and set the strength, without a status line of its own (the preset banner says it).</summary>
     private void ApplyDenoise(bool on, float? mix)

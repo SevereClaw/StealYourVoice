@@ -234,6 +234,7 @@ public partial class MainWindow : Window
             OutMeter.Push(_vm.BusLevel(_vm.B1Index));
         }
 
+        if (_tick % (busy ? 30 : 10) == 1) FxTick();
         ToolTick();
         ExtrasTick();
         ClipWarnTick();
@@ -258,7 +259,7 @@ public partial class MainWindow : Window
         RefreshParams();
         if (_settings.MidnightClips == true) ApplyMidnight(false);   // Voicemeeter мог запуститься со старой раскладкой
         Offline.Visibility = Visibility.Collapsed;
-        StatusText.Text = $"VOICEMEETER {_vm.Type.ToString().ToUpperInvariant()} // НА СВЯЗИ";
+        if (!_fxFailed) StatusText.Text = $"VOICEMEETER {_vm.Type.ToString().ToUpperInvariant()} // НА СВЯЗИ";
     }
 
     private void ShowOffline(string reason)
