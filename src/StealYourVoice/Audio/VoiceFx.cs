@@ -21,6 +21,16 @@ public sealed class VoiceParams
     public volatile int AuxChannel = -1; // first channel of the "Voicemeeter AUX" input (your headphones path), -1 = none
 }
 
+/// <summary>A few seconds of the mic exactly as it arrives, before the noise network and the effects.</summary>
+public sealed class RawTap
+{
+    public readonly float[] Data; // interleaved stereo
+    public readonly int Rate;
+    public volatile int Pos;      // frames written so far
+    public int Frames => Data.Length / 2;
+    public RawTap(int rate, double seconds) { Rate = rate; Data = new float[(int)(rate * seconds) * 2]; }
+}
+
 /// <summary>A decoded sound being played into the mic (friends hear it) and into AUX (you hear it).</summary>
 public sealed class Clip
 {
@@ -55,6 +65,8 @@ public sealed unsafe class VoiceFx : IDisposable
 
     /// <summary>Set by the UI thread; the audio thread plays it and clears it when done.</summary>
     public volatile Clip? Clip;
+    /// <summary>Set by the UI thread to record the untouched mic; the audio thread fills it and lets it go when full.</summary>
+    public volatile RawTap? Tap;
     public bool ClipPlaying => Clip != null;
     public string LastError { get; private set; } = "";
 
@@ -65,8 +77,8 @@ public sealed unsafe class VoiceFx : IDisposable
     private int _seenBlocks, _stalled; // UI thread only, see KeepAlive
     private readonly Denoiser? _dnL, _dnR;
 
-    /// <summary>The noise network needs Voicemeeter at 48 kHz.</summary>
-    public bool DenoiseRateOk => _sr == 48000;
+    /// <summary>The noise network can work at Voicemeeter's current rate (all the usual ones).</summary>
+    public bool DenoiseRateOk => Denoiser.Supports(_sr);
 
     public VoiceFx()
     {
@@ -180,7 +192,7 @@ public sealed unsafe class VoiceFx : IDisposable
         _sr = sr;
         _l = new Channel(sr);
         _r = new Channel(sr);
-        _dnL?.Reset(); _dnR?.Reset();
+        _dnL?.SetRate(sr); _dnR?.SetRate(sr);
     }
 
     private void Process(AudioBuffer* b)
@@ -200,10 +212,19 @@ public sealed unsafe class VoiceFx : IDisposable
 
         int ch = P.Strip * 2; // hardware strips are stereo: L, R
         if (ch + 1 >= outs) return;
+        var tap = Tap;
+        if (tap != null)
+        {
+            float* tl = (float*)b->Write[ch], tr = (float*)b->Write[ch + 1];
+            int at = tap.Pos, m = tap.Rate == _sr ? Math.Min(n, tap.Frames - at) : 0;
+            for (int i = 0; i < m; i++) { tap.Data[(at + i) * 2] = tl[i]; tap.Data[(at + i) * 2 + 1] = tr[i]; }
+            tap.Pos = at + m;
+            if (m == 0 || tap.Pos >= tap.Frames) Tap = null;
+        }
         // noise first: the effects shouldn't be "cleaned", and the fans shouldn't become a demon's breath
         if (_dnL != null && _dnR != null)
         {
-            bool dn = P.Denoise && _sr == 48000;
+            bool dn = P.Denoise && DenoiseRateOk;
             float mix = Math.Clamp(P.DenoiseMix, 0f, 1f);
             _dnL.Run((float*)b->Write[ch], n, dn, mix);
             _dnR.Run((float*)b->Write[ch + 1], n, dn, mix);

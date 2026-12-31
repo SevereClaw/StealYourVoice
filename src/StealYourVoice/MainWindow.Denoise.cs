@@ -64,7 +64,7 @@ public partial class MainWindow
         if (_fx.Stalled)
             return "Voicemeeter не пропускает звук через обработку. Пробую запустить её снова. Проверь, что в Voicemeeter выбран выход A1.";
         if (!_fx.DenoiseRateOk)
-            return $"Нужно 48000 Гц, а Voicemeeter работает на {_fx.SampleRate} Гц. " +
+            return $"Voicemeeter работает на необычной частоте {_fx.SampleRate} Гц. " +
                    "Поставь 48000 в меню Voicemeeter (Preferred Main SampleRate) и в свойствах наушников A1 в Windows.";
         return null;
     }
@@ -78,7 +78,7 @@ public partial class MainWindow
     }
 
     private string DenoiseRateText() =>
-        $"ИИ-ШУМОДАВУ НУЖНО 48 кГц, А VOICEMEETER РАБОТАЕТ НА {_fx.SampleRate / 1000.0:0.#} кГц — ПОМЕНЯЙ В ДИАГНОСТИКЕ";
+        $"ИИ-ШУМОДАВ НЕ УМЕЕТ ЧАСТОТУ {_fx.SampleRate} Гц — ПОСТАВЬ В VOICEMEETER 48000";
 
     /// <summary>From a preset: switch on / off and set the strength, without a status line of its own (the preset banner says it).</summary>
     private void ApplyDenoise(bool on, float? mix)

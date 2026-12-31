@@ -207,6 +207,13 @@ public partial class MainWindow
 
     private void InitExtras()
     {
+        // the panel was closed during a game: carry on as if it wasn't — GameTick gives the settings back once the game is gone
+        if (_settings.BeforeGame != null && !string.IsNullOrEmpty(_settings.BeforeGameProcess))
+        {
+            _beforeGame = _settings.BeforeGame;
+            _activeGame = _settings.BeforeGameProcess;
+        }
+
         VolKeysT.IsChecked = _settings.VolumeKeys;
         VolKeysT.Click += t => { _settings.VolumeKeys = t.IsChecked; _settings.Save(); SyncVolumeKeys(); };
 
@@ -540,6 +547,9 @@ public partial class MainWindow
         }
         ApplyUserPreset(hit, $"{Short(GameName(hit.Process!), 18)} В ФОКУСЕ");
         _activeGame = hit.Process;
+        _settings.BeforeGame = _beforeGame;
+        _settings.BeforeGameProcess = _activeGame;
+        _settings.Save();
         StatusText.Text = $"{GameName(hit.Process!)} В ФОКУСЕ // ПРЕСЕТ «{hit.Name.ToUpperInvariant()}»" + hit.MicMode switch
         {
             "ptt" when _settings.PttVk != 0 => " // НАЖМИ И ГОВОРИ",
@@ -571,6 +581,9 @@ public partial class MainWindow
             {
                 ApplyUserPreset(_beforeGame);
                 _beforeGame = null;
+                _settings.BeforeGame = null;
+                _settings.BeforeGameProcess = null;
+                _settings.Save();
                 ShowPresetBanner("ПРОГРАММЫ С ПРЕСЕТАМИ ЗАКРЫТЫ", "ПРЕЖНИЕ НАСТРОЙКИ", true);
                 StatusText.Text = "ПРОГРАММЫ С ПРЕСЕТАМИ ЗАКРЫТЫ // ВЕРНУЛ ПРЕЖНИЕ НАСТРОЙКИ";
             }
