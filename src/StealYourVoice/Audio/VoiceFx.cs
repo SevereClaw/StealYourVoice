@@ -60,7 +60,9 @@ public sealed unsafe class VoiceFx : IDisposable
 
     private readonly VmNative.AudioCallback _cb; // keep the delegate alive while Voicemeeter holds its pointer
     private Channel _l = new(48000), _r = new(48000);
-    private int _sr = 48000;
+    private volatile int _sr = 48000;
+    private volatile int _blocks;     // blocks processed so far: the only honest sign that the insert is alive
+    private int _seenBlocks, _stalled; // UI thread only, see KeepAlive
     private readonly Denoiser? _dnL, _dnR;
 
     /// <summary>The noise network needs Voicemeeter at 48 kHz.</summary>
@@ -89,6 +91,8 @@ public sealed unsafe class VoiceFx : IDisposable
             if (r != 0) { LastError = $"Voicemeeter не дал подключить обработку (код {r})."; return false; }
             VmNative.AudioCallbackStart();
             Registered = true;
+            _seenBlocks = _blocks;
+            _stalled = 0;
             LastError = "";
             return true;
         }
@@ -103,6 +107,39 @@ public sealed unsafe class VoiceFx : IDisposable
         try { VmNative.AudioCallbackStop(); } catch { /* ignore */ }
         try { VmNative.AudioCallbackUnregister(); } catch { /* ignore */ }
         Registered = false;
+    }
+
+    /// <summary>
+    /// Call about once a second. Voicemeeter stops our stream whenever its audio engine restarts (a mic or headphones
+    /// switched, a program took or released a device) and expects us to start it again; until then the mic goes
+    /// through untouched. No new blocks since the last call → start the stream; still nothing → register from scratch.
+    /// </summary>
+    /// <returns>false — the insert is lost and could not be taken back (see LastError)</returns>
+    public bool KeepAlive()
+    {
+        if (!Registered) return false;
+        int now = _blocks;
+        if (now != _seenBlocks)
+        {
+            if (_stalled > 0) Log.Info("обработка микрофона снова работает");
+            _seenBlocks = now;
+            _stalled = 0;
+            return true;
+        }
+        _stalled++;
+        if (_stalled == 1)
+        {
+            Log.Info("Voicemeeter остановил обработку микрофона — запускаю снова");
+            try { VmNative.AudioCallbackStart(); } catch { /* registered again below */ }
+        }
+        else if (_stalled % 4 == 0) // the engine may simply have no device right now, so don't hammer it
+        {
+            int stalled = _stalled;
+            Stop();
+            if (!Start()) return false;
+            _stalled = stalled; // Start() begins a new count, but no sound has come through yet
+        }
+        return true;
     }
 
     public void Dispose()
@@ -146,6 +183,7 @@ public sealed unsafe class VoiceFx : IDisposable
     private void Process(AudioBuffer* b)
     {
         if (b == null) return;
+        _blocks++;
         int n = b->Samples, ins = Math.Min(b->Inputs, 128), outs = Math.Min(b->Outputs, 128);
         if (b->SampleRate > 0 && b->SampleRate != _sr) Reset(b->SampleRate);
 

@@ -59,7 +59,8 @@ public partial class MainWindow : Window
         MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) try { DragMove(); } catch { } };
 
         MinBtn.Click += _ => HideToTray();
-        CloseBtn.Click += _ => ExitApp();
+        CloseBtn.Click += _ => HideToTray(); // the noise network and voice effects live in this program — a real exit is in the tray menu
+        Application.Current.SessionEnding += (_, _) => _exiting = true; // Windows is shutting down: don't hold it up
         OfflineCloseBtn.Click += _ => ExitApp();
         LaunchBtn.Click += _ => { OfflineText.Text = "Запускаю Voicemeeter..."; _vm.Launch(); };
 
@@ -234,6 +235,7 @@ public partial class MainWindow : Window
             OutMeter.Push(_vm.BusLevel(_vm.B1Index));
         }
 
+        if (_tick % (busy ? 30 : 10) == 1) FxTick();
         ToolTick();
         ExtrasTick();
         ClipWarnTick();
@@ -258,7 +260,7 @@ public partial class MainWindow : Window
         RefreshParams();
         if (_settings.MidnightClips == true) ApplyMidnight(false);   // Voicemeeter мог запуститься со старой раскладкой
         Offline.Visibility = Visibility.Collapsed;
-        StatusText.Text = $"VOICEMEETER {_vm.Type.ToString().ToUpperInvariant()} // НА СВЯЗИ";
+        if (!_fxFailed) StatusText.Text = $"VOICEMEETER {_vm.Type.ToString().ToUpperInvariant()} // НА СВЯЗИ";
     }
 
     private void ShowOffline(string reason)
@@ -1110,7 +1112,7 @@ public partial class MainWindow : Window
         }), DispatcherPriority.ApplicationIdle);
         if (_balloonShown) return;
         _balloonShown = true;
-        _tray?.ShowBalloonTip(1500, "Steal Your Voice", "Я в трее. Клик по иконке — вернуть окно.",
+        _tray?.ShowBalloonTip(4000, "Steal Your Voice", "Я в трее и продолжаю работать. Клик по иконке — вернуть окно, правая кнопка → ВЫХОД — закрыть совсем.",
             System.Windows.Forms.ToolTipIcon.None);
     }
 
@@ -1133,8 +1135,10 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (e.Cancel) return;
-        _exiting = true;
+        if (e.Cancel || _exiting) return;
+        // Alt+F4 or «close» on the taskbar: same as the cross. Hide after WPF is done with this close.
+        e.Cancel = true;
+        Dispatcher.BeginInvoke(new Action(HideToTray));
     }
 
     protected override void OnClosed(EventArgs e)

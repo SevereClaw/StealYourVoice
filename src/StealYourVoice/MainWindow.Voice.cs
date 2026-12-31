@@ -332,27 +332,68 @@ public partial class MainWindow
         if (banner) ShowPresetBanner(on ? "ГОЛОС ИЗМЕНЁН" : "ЭФФЕКТ ВЫКЛЮЧЕН", on ? _settings.FxVoice : "ОБЫЧНЫЙ ГОЛОС", !on);
     }
 
-    /// <summary>Keep the insert registered only while the effect or the noise network is on — no processing at all otherwise.</summary>
+    /// <summary>Something needs the insert: the effect, the noise network or a sound being played.</summary>
+    private bool FxNeeded => _settings.FxOn || (_settings.Denoise && Denoiser.Available) || _fx.ClipPlaying;
+
+    private bool _fxFailed, _rateWarned;
+    private int _fxRetry;
+
+    /// <summary>
+    /// Keep the insert registered only while something needs it — no processing at all otherwise.
+    /// A refusal never switches the user's settings off: it's often temporary (Voicemeeter is still starting,
+    /// the previous copy of the panel hasn't let go yet), and FxTick keeps trying.
+    /// </summary>
     private void SyncFxEngine()
     {
-        if ((_settings.FxOn || _settings.Denoise || _fx.ClipPlaying) && _vm.IsConnected)
+        if (FxNeeded && _vm.IsConnected)
         {
-            if (!_fx.Start())
-            {
-                _settings.FxOn = false;
-                FxOnT.IsChecked = false;
-                _settings.Denoise = false;
-                DenoiseS.IsOn = false;
-                _fx.Clip = null;
-                StatusText.Text = _fx.LastError.ToUpperInvariant();
-            }
+            if (_fx.Start()) _fxFailed = false;
+            else FxFailed();
         }
-        else _fx.Stop();
+        else { _fx.Stop(); _fxFailed = false; }
+    }
+
+    private void FxFailed()
+    {
+        _fx.Clip = null;
+        StatusText.Text = _fx.LastError.ToUpperInvariant() + " ПРОБУЮ СНОВА...";
+        if (!_fxFailed) Log.Warn("обработка микрофона не подключилась: " + _fx.LastError);
+        _fxFailed = true;
+        UpdateFxState();
+    }
+
+    /// <summary>About once a second: bring the insert back if Voicemeeter dropped or refused it.</summary>
+    private void FxTick()
+    {
+        if (!FxNeeded) return;
+        if (_fx.Registered)
+        {
+            if (!_fx.KeepAlive()) { FxFailed(); return; }
+        }
+        else if (++_fxRetry % 3 == 0) // every ~3 s
+        {
+            if (!_fx.Start()) return; // the reason is already on screen, don't repeat it over other messages
+            _fxFailed = false;
+            PushFxParams();
+            UpdateFxState();
+            StatusText.Text = "ОБРАБОТКА МИКРОФОНА СНОВА РАБОТАЕТ";
+            Log.Info("обработка микрофона подключилась");
+        }
+        else return;
+
+        // Voicemeeter can change its rate on the fly, and then the noise network silently does nothing
+        bool wrongRate = _settings.Denoise && Denoiser.Available && !_fx.DenoiseRateOk;
+        if (wrongRate && !_rateWarned)
+        {
+            StatusText.Text = DenoiseRateText();
+            Log.Warn($"ИИ-шумодав не работает: Voicemeeter на {_fx.SampleRate} Гц, нужно 48000");
+        }
+        _rateWarned = wrongRate;
     }
 
     private void UpdateFxState()
     {
-        FxState.Text = _settings.FxOn ? $"● {_settings.FxVoice}" : "ВЫКЛЮЧЕНО";
+        FxState.Text = !_settings.FxOn ? "ВЫКЛЮЧЕНО" : _fxFailed ? "НЕ ПОДКЛЮЧЕНО" : $"● {_settings.FxVoice}";
         FxState.Foreground = _settings.FxOn ? P5.Red : P5.Grey;
         if (_vm.IsConnected) FxListenT.IsChecked = _vm.Get(S("A1")) >= 0.5f;
     }
