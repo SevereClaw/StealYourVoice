@@ -55,6 +55,28 @@ public partial class MainWindow
             : $"ИИ-ШУМОДАВ ВКЛЮЧЁН ({Math.Round(_settings.DenoiseMix * 100)} %): КЛАВИАТУРА, ВЕНТИЛЯТОРЫ И ГУЛ НЕ ПОПАДУТ В МИКРОФОН";
     }
 
+    /// <summary>Why the noise network does nothing although it's switched on; null = it works (or is off).</summary>
+    private string? DenoiseProblem()
+    {
+        if (!_settings.Denoise || !Denoiser.Available || !_vm.IsConnected) return null;
+        if (!_fx.Registered)
+            return (_fx.LastError.Length > 0 ? _fx.LastError : "Voicemeeter не подключил обработку.") + " Пробую снова каждые несколько секунд.";
+        if (_fx.Stalled)
+            return "Voicemeeter не пропускает звук через обработку. Пробую запустить её снова. Проверь, что в Voicemeeter выбран выход A1.";
+        if (!_fx.DenoiseRateOk)
+            return $"Нужно 48000 Гц, а Voicemeeter работает на {_fx.SampleRate} Гц. " +
+                   "Поставь 48000 в меню Voicemeeter (Preferred Main SampleRate) и в свойствах наушников A1 в Windows.";
+        return null;
+    }
+
+    /// <summary>The slider must never look fine while the noise network is silently doing nothing.</summary>
+    private void RefreshDenoiseState()
+    {
+        if (!Denoiser.Available) return; // has its own look, set once in InitDenoise
+        var p = DenoiseProblem();
+        DenoiseS.Problem = p == null ? null : "ИИ-шумодав включён, но не работает. " + p;
+    }
+
     private string DenoiseRateText() =>
         $"ИИ-ШУМОДАВУ НУЖНО 48 кГц, А VOICEMEETER РАБОТАЕТ НА {_fx.SampleRate / 1000.0:0.#} кГц — ПОМЕНЯЙ В ДИАГНОСТИКЕ";
 

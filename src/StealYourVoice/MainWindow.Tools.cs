@@ -338,6 +338,27 @@ public partial class MainWindow
             }
         }
 
+        // ── AI noise removal: switched on isn't the same as working ──
+        if (!Denoiser.Available)
+        {
+            Count(Sev.Warn);
+            AddRow(Sev.Warn, "ИИ-шумодав не запустился: не загрузился rnnoise.dll. Скачай программу заново из Releases.");
+        }
+        else if (!_settings.Denoise)
+            AddRow(Sev.Info, "ИИ-шумодав выключен: клавиатуру и вентиляторы может быть слышно.", "ВКЛЮЧИТЬ", () => SetDenoise(true));
+        else if (DenoiseProblem() is { } dnProblem)
+        {
+            Count(Sev.Fail);
+            AddRow(Sev.Fail, "ИИ-шумодав включён, но не работает. " + dnProblem,
+                "ОТКРЫТЬ VOICEMEETER", () => _vm.Script("Command.Show=1;"));
+        }
+        else if (_settings.DenoiseMix < 0.01f)
+        {
+            Count(Sev.Warn);
+            AddRow(Sev.Warn, "ИИ-шумодав включён, но сила стоит на 0 %: он ничего не убирает.", "ПОСТАВИТЬ 80 %", () => ApplyDenoise(true, 0.8f));
+        }
+        else AddRow(Sev.Ok, $"ИИ-шумодав работает: звук идёт через него ({_fx.SampleRate} Hz, сила {Math.Round(_settings.DenoiseMix * 100)} %).");
+
         // ── something left turned down (e.g. the panel was killed mid-duck)? ──
         int vCount = _vm.Type switch { VmType.Standard => 1, VmType.Banana => 2, _ => 3 };
         for (int v = 0; v < vCount; v++)

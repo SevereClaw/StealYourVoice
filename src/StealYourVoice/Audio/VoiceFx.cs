@@ -109,6 +109,9 @@ public sealed unsafe class VoiceFx : IDisposable
         Registered = false;
     }
 
+    /// <summary>Registered, but no sound has come through for a couple of KeepAlive calls.</summary>
+    public bool Stalled => Registered && _stalled >= 2;
+
     /// <summary>
     /// Call about once a second. Voicemeeter stops our stream whenever its audio engine restarts (a mic or headphones
     /// switched, a program took or released a device) and expects us to start it again; until then the mic goes

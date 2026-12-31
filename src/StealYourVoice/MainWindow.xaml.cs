@@ -235,7 +235,7 @@ public partial class MainWindow : Window
             OutMeter.Push(_vm.BusLevel(_vm.B1Index));
         }
 
-        if (_tick % (busy ? 30 : 10) == 1) FxTick();
+        if (_tick % (busy ? 30 : 10) == 1) { FxTick(); RefreshDenoiseState(); }
         ToolTick();
         ExtrasTick();
         ClipWarnTick();
