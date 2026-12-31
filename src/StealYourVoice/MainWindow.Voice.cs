@@ -333,7 +333,7 @@ public partial class MainWindow
     }
 
     /// <summary>Something needs the insert: the effect, the noise network or a sound being played.</summary>
-    private bool FxNeeded => _settings.FxOn || (_settings.Denoise && Denoiser.Available) || _fx.ClipPlaying;
+    private bool FxNeeded => _settings.FxOn || (_settings.Denoise && Denoiser.Available) || _fx.ClipPlaying || _fx.Tap != null;
 
     private bool _fxFailed, _rateWarned;
     private int _fxRetry;
@@ -357,6 +357,7 @@ public partial class MainWindow
     private void FxFailed()
     {
         _fx.Clip = null;
+        _fx.Tap = null;
         StatusText.Text = _fx.LastError.ToUpperInvariant() + " ПРОБУЮ СНОВА...";
         if (!_fxFailed) Log.Warn("обработка микрофона не подключилась: " + _fx.LastError);
         _fxFailed = true;
@@ -387,7 +388,7 @@ public partial class MainWindow
         if (wrongRate && !_rateWarned)
         {
             StatusText.Text = DenoiseRateText();
-            Log.Warn($"ИИ-шумодав не работает: Voicemeeter на {_fx.SampleRate} Гц, нужно 48000");
+            Log.Warn($"ИИ-шумодав не работает: Voicemeeter на {_fx.SampleRate} Гц");
         }
         _rateWarned = wrongRate;
     }

@@ -131,10 +131,15 @@ public sealed class Settings
     /// <summary>Warn over the game when the mic clips (hardware input overload).</summary>
     public bool ClipWarn { get; set; } = true;
 
-    /// <summary>RNNoise on the mic: removes keyboard, fans, hum (needs Voicemeeter at 48 kHz).</summary>
+    /// <summary>RNNoise on the mic: removes keyboard, fans, hum.</summary>
     public bool Denoise { get; set; }
     /// <summary>How much of the cleaned voice goes out, 0..1 (the rest is the original): below 1 sounds more natural.</summary>
     public float DenoiseMix { get; set; } = 1f;
+
+    /// <summary>What to give back when the programs with presets close, and which of them was active: survives
+    /// closing the panel (or a crash) in the middle of a game.</summary>
+    public UserPreset? BeforeGame { get; set; }
+    public string? BeforeGameProcess { get; set; }
 
     /// <summary>Шумодав (gate) и тембр выключены переключателем на подписи; значение ползунка запомнено на потом.</summary>
     public bool GateOff { get; set; }
