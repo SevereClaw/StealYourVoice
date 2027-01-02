@@ -12,20 +12,25 @@ namespace StealYourVoice;
 /// <summary>Voice changer tab.</summary>
 public partial class MainWindow
 {
-    private sealed record VoicePreset(string Name, float Pitch, float Robot, float Radio, float Echo, float Cave, string Hint);
+    private sealed record VoicePreset(string Name, float Pitch, float Timbre, float Whisper, float Robot, float Radio, float Echo, float Cave, string Hint);
 
     private static readonly VoicePreset[] Voices =
     {
-        new("ДЕМОН", -7, 0, 0.15f, 0, 0.3f, "Низкий рычащий голос в гулком зале"),
-        new("ГИГАНТ", -4, 0, 0, 0, 0.25f, "Ниже и объёмнее"),
-        new("ТЕНЬ", -3, 0.3f, 0, 0, 0.4f, "Твоя тёмная сторона: ниже, с металлом и эхом зала"),
-        new("БУРУНДУК", 8, 0, 0, 0, 0, "Высокий мультяшный голос"),
-        new("РЕБЁНОК", 4, 0, 0, 0, 0, "Чуть выше обычного"),
-        new("РОБОТ", 0, 0.85f, 0, 0, 0.1f, "Металлический голос машины"),
-        new("РАЦИЯ", 0, 0, 0.9f, 0, 0, "Узкая полоса и хрип, как в рации"),
-        new("МЕГАФОН", 0, 0, 0.7f, 0.15f, 0.15f, "Громкоговоритель на улице"),
-        new("ПЕЩЕРА", 0, 0, 0, 0.2f, 0.9f, "Огромное гулкое пространство"),
-        new("ПРИЗРАК", -2, 0, 0, 0.45f, 0.75f, "Шёпот из пустоты с длинным эхом"),
+        new("ДЕМОН", -7, -5, 0, 0, 0.15f, 0, 0.3f, "Низкий рычащий голос в гулком зале"),
+        new("ГИГАНТ", -4, -5, 0, 0, 0, 0, 0.25f, "Ниже и объёмнее"),
+        new("ТЕНЬ", -3, -2, 0, 0.3f, 0, 0, 0.4f, "Твоя тёмная сторона: ниже, с металлом и эхом зала"),
+        new("МУЖСКОЙ", -6, -3, 0, 0, 0, 0, 0, "Обычный мужской голос — если твой выше"),
+        new("ЖЕНСКИЙ", 7, 3, 0, 0, 0, 0, 0, "Обычный женский голос — если твой ниже"),
+        new("РЕБЁНОК", 9, 5, 0, 0, 0, 0, 0, "Высокий детский голос"),
+        new("СТАРИК", -1, 2, 0.35f, 0, 0, 0, 0, "Сиплый и слабый"),
+        new("БУРУНДУК", 11, 9, 0, 0, 0, 0, 0, "Высокий мультяшный голос"),
+        new("ПРИШЕЛЕЦ", 6, -6, 0, 0.25f, 0, 0, 0.15f, "Высокий голос из огромного горла: так не говорит никто на Земле"),
+        new("РОБОТ", 0, 0, 0, 0.85f, 0, 0, 0.1f, "Металлический голос машины"),
+        new("РАЦИЯ", 0, 0, 0, 0, 0.9f, 0, 0, "Узкая полоса и хрип, как в рации"),
+        new("МЕГАФОН", 0, 0, 0, 0, 0.7f, 0.15f, 0.15f, "Громкоговоритель на улице"),
+        new("ПЕЩЕРА", 0, 0, 0, 0, 0, 0.2f, 0.9f, "Огромное гулкое пространство"),
+        new("ШЁПОТ", 0, 0, 1, 0, 0, 0, 0, "Что ни скажи — получится шёпотом"),
+        new("ПРИЗРАК", -2, 0, 0.6f, 0, 0, 0.45f, 0.75f, "Шёпот из пустоты с длинным эхом"),
     };
 
     private readonly VoiceFx _fx = new();
@@ -40,13 +45,14 @@ public partial class MainWindow
 
     /// <summary>Built-in voices first, then the user's own sets.</summary>
     private IEnumerable<VoicePreset> AllVoices() =>
-        Voices.Concat(_settings.FxSets.Select(x => new VoicePreset(x.Name, x.Pitch, x.Robot, x.Radio, x.Echo, x.Cave, "")));
+        Voices.Concat(_settings.FxSets.Select(x => new VoicePreset(x.Name, x.Pitch, x.Timbre ?? x.Pitch, x.Whisper, x.Robot, x.Radio, x.Echo, x.Cave, "")));
 
     private bool IsOwnSet(string name) => _settings.FxSets.Any(x => SameName(x.Name, name));
     private static bool SameName(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     private void InitVoiceFx()
     {
+        UpgradeVoices();
         BuildVoices();
 
         FxOnT.Click += t => SetFx(t.IsChecked, true);
@@ -64,6 +70,8 @@ public partial class MainWindow
             };
         }
         Hook(FxPitchS, v => _settings.FxPitch = v);
+        Hook(FxTimbreS, v => _settings.FxTimbre = v);
+        Hook(FxWhisperS, v => _settings.FxWhisper = v / 100f);
         Hook(FxRobotS, v => _settings.FxRobot = v / 100f);
         Hook(FxRadioS, v => _settings.FxRadio = v / 100f);
         Hook(FxEchoS, v => _settings.FxEcho = v / 100f);
@@ -73,14 +81,45 @@ public partial class MainWindow
         FxOnT.IsChecked = _settings.FxOn;
     }
 
-    private void PickVoice(VoicePreset v)
+    /// <summary>Settings from older versions: own sets must sound as they did, built-in voices get their new sound.</summary>
+    private void UpgradeVoices()
     {
-        _settings.FxVoice = v.Name;
+        // a new built-in voice may have taken the name of an own set: the set moves over, with its key
+        foreach (var set in _settings.FxSets)
+        {
+            if (!Voices.Any(v => SameName(v.Name, set.Name))) continue;
+            string old = set.Name, name = old + " (МОЙ)";
+            for (int i = 2; IsOwnSet(name); i++) name = $"{old} (МОЙ {i})";
+            set.Name = name;
+            foreach (var k in _settings.FxKeys.Where(k => SameName(k.Name, old))) k.Name = name;
+            if (SameName(_settings.FxVoice, old)) _settings.FxVoice = name;
+        }
+        foreach (var set in _settings.FxSets) set.Timbre ??= set.Pitch;
+
+        if (_settings.FxTimbre != null) return;
+        if (Voices.FirstOrDefault(v => SameName(v.Name, _settings.FxVoice)) is { } builtin) SetFxParams(builtin);
+        else _settings.FxTimbre = _settings.FxPitch;
+    }
+
+    private void SetFxParams(VoicePreset v)
+    {
         _settings.FxPitch = v.Pitch;
+        _settings.FxTimbre = v.Timbre;
+        _settings.FxWhisper = v.Whisper;
         _settings.FxRobot = v.Robot;
         _settings.FxRadio = v.Radio;
         _settings.FxEcho = v.Echo;
         _settings.FxCave = v.Cave;
+    }
+
+    private static string Describe(VoicePreset v) =>
+        $"высота {v.Pitch:+0;-0;0} пт, тембр {v.Timbre:+0;-0;0}, шёпот {v.Whisper * 100:0}%, робот {v.Robot * 100:0}%, " +
+        $"рация {v.Radio * 100:0}%, эхо {v.Echo * 100:0}%, пещера {v.Cave * 100:0}%";
+
+    private void PickVoice(VoicePreset v)
+    {
+        _settings.FxVoice = v.Name;
+        SetFxParams(v);
         LoadFxParams();
         _settings.Save();
         if (!_settings.FxOn) SetFx(true, false);
@@ -92,6 +131,8 @@ public partial class MainWindow
     {
         _fxApplying = true;
         FxPitchS.Value = _settings.FxPitch;
+        FxTimbreS.Value = _settings.FxTimbre ?? _settings.FxPitch;
+        FxWhisperS.Value = Math.Round(_settings.FxWhisper * 100);
         FxRobotS.Value = Math.Round(_settings.FxRobot * 100);
         FxRadioS.Value = Math.Round(_settings.FxRadio * 100);
         FxEchoS.Value = Math.Round(_settings.FxEcho * 100);
@@ -119,8 +160,7 @@ public partial class MainWindow
             var voice = v;
             bool own = IsOwnSet(v.Name);
             var key = KeyOfVoice(v.Name);
-            var hint = own ? $"Свой набор: высота {v.Pitch:+0;-0;0} пт, робот {v.Robot * 100:0}%, рация {v.Radio * 100:0}%, эхо {v.Echo * 100:0}%, пещера {v.Cave * 100:0}%"
-                           : v.Hint;
+            var hint = own ? "Свой набор: " + Describe(v) : v.Hint;
             hint += key != null ? $"\nКлавиша: {KeyName(key.Vk, key.Mods)}" : "";
             hint += "\nПКМ — назначить клавишу" + (own ? ", перезаписать или удалить" : "");
             var b = new SlashToggle
@@ -170,8 +210,8 @@ public partial class MainWindow
         if (_settings.FxSets.Count >= MaxVoiceSets) { StatusText.Text = $"СВОИХ НАБОРОВ УЖЕ {MaxVoiceSets} — УДАЛИ ЛИШНИЙ (ПКМ)"; return; }
         _savingVoiceSet = true;
         SaveTitle.Text = "НОВЫЙ ГОЛОС";
-        SaveHint.Text = $"Сохранит ползунки «НАСТРОЙКА»: высота {_settings.FxPitch:+0;-0;0} пт, робот {_settings.FxRobot * 100:0}%, " +
-                        $"рация {_settings.FxRadio * 100:0}%, эхо {_settings.FxEcho * 100:0}%, пещера {_settings.FxCave * 100:0}%";
+        SaveHint.Text = "Сохранит ползунки «НАСТРОЙКА»: " + Describe(new VoicePreset("", _settings.FxPitch, _settings.FxTimbre ?? _settings.FxPitch,
+            _settings.FxWhisper, _settings.FxRobot, _settings.FxRadio, _settings.FxEcho, _settings.FxCave, ""));
         PresetNameBox.Text = $"ГОЛОС {_settings.FxSets.Count + 1}";
         ShowOverlay(SaveOverlay);
         PresetNameBox.Focus();
@@ -191,7 +231,7 @@ public partial class MainWindow
         }
         var set = new VoiceSet
         {
-            Name = name, Pitch = _settings.FxPitch, Robot = _settings.FxRobot, Radio = _settings.FxRadio,
+            Name = name, Pitch = _settings.FxPitch, Timbre = _settings.FxTimbre ?? _settings.FxPitch, Whisper = _settings.FxWhisper, Robot = _settings.FxRobot, Radio = _settings.FxRadio,
             Echo = _settings.FxEcho, Cave = _settings.FxCave,
         };
         int i = _settings.FxSets.FindIndex(x => SameName(x.Name, name));
@@ -310,6 +350,8 @@ public partial class MainWindow
     private void PushFxParams()
     {
         _fx.P.Pitch = _settings.FxPitch;
+        _fx.P.Timbre = _settings.FxTimbre ?? _settings.FxPitch;
+        _fx.P.Whisper = _settings.FxWhisper;
         _fx.P.Robot = _settings.FxRobot;
         _fx.P.Radio = _settings.FxRadio;
         _fx.P.Echo = _settings.FxEcho;
@@ -326,10 +368,18 @@ public partial class MainWindow
         _settings.FxOn = on;
         _settings.Save();
         FxOnT.IsChecked = on;
-        SyncFxEngine();
+        if (on) SyncFxEngine();
         PushFxParams();
         UpdateFxState();
+        if (!on) LetFxFade();
         if (banner) ShowPresetBanner(on ? "ГОЛОС ИЗМЕНЁН" : "ЭФФЕКТ ВЫКЛЮЧЕН", on ? _settings.FxVoice : "ОБЫЧНЫЙ ГОЛОС", !on);
+    }
+
+    /// <summary>The effect slides out in a few hundredths of a second: unplug the insert only after that, or it clicks.</summary>
+    private async void LetFxFade()
+    {
+        await System.Threading.Tasks.Task.Delay(150);
+        SyncFxEngine();   // looks at what's needed by now — the effect may be on again
     }
 
     /// <summary>Something needs the insert: the effect, the noise network or a sound being played.</summary>

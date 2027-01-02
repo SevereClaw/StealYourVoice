@@ -54,6 +54,9 @@ public sealed class VoiceSet
 {
     public string Name { get; set; } = "";
     public float Pitch { get; set; }
+    /// <summary>null — набор сохранён до 0.53, когда тембр ехал вместе с высотой: значит, он равен высоте.</summary>
+    public float? Timbre { get; set; }
+    public float Whisper { get; set; }
     public float Robot { get; set; }
     public float Radio { get; set; }
     public float Echo { get; set; }
@@ -155,6 +158,9 @@ public sealed class Settings
     public bool FxOn { get; set; }
     public string FxVoice { get; set; } = "ДЕМОН";
     public float FxPitch { get; set; } = -7;
+    /// <summary>null — настройки до 0.53, см. VoiceSet.Timbre.</summary>
+    public float? FxTimbre { get; set; }
+    public float FxWhisper { get; set; }
     public float FxRobot { get; set; }
     public float FxRadio { get; set; } = 0.15f;
     public float FxEcho { get; set; }
