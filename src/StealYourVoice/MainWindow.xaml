@@ -229,15 +229,33 @@
                                 <TextBlock Style="{StaticResource Header}" Text="НАСТРОЙКА" FontSize="28" />
                                 <TextBlock Text="Подкрути голос и сохрани его кнопкой «+ СВОЙ НАБОР» слева" Foreground="#9A9A9A" FontSize="12" Margin="2,0,0,10" />
                                 <c:SlashSlider x:Name="FxPitchS" Label="ВЫСОТА" Minimum="-12" Maximum="12" Default="0" Step="1" Unit=" пт" Decimals="0"
-                                               Bipolar="True" Hint="Ниже — демон и великан, выше — бурундук. В полутонах" />
-                                <c:SlashSlider x:Name="FxRobotS" Label="РОБОТ" Minimum="0" Maximum="100" Default="0" Step="5" Unit="%" Decimals="0" Margin="0,10,0,0"
-                                               Hint="Металлический голос робота" />
+                                               Bipolar="True" Hint="Насколько ниже или выше говорить, в полутонах. Размер горла — отдельно, ползунком ТЕМБР ГОЛОСА" />
+                                <c:SlashSlider x:Name="FxTimbreS" Label="ТЕМБР ГОЛОСА" Minimum="-12" Maximum="12" Default="0" Step="1" Decimals="0" Margin="0,10,0,0"
+                                               Bipolar="True" Hint="Размер горла: влево — крупный человек или великан, вправо — женщина, ребёнок, зверёк. Высота при этом не меняется" />
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="18" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <c:SlashSlider x:Name="FxWhisperS" Grid.Column="0" Label="ШЁПОТ" Minimum="0" Maximum="100" Default="0" Step="5" Unit="%" Decimals="0"
+                                                   Hint="Голос превращается в шёпот. Немного — сиплый, на всю — только дыхание" />
+                                    <c:SlashSlider x:Name="FxRobotS" Grid.Column="2" Label="РОБОТ" Minimum="0" Maximum="100" Default="0" Step="5" Unit="%" Decimals="0"
+                                                   Hint="Металлический голос робота" />
+                                </Grid>
                                 <c:SlashSlider x:Name="FxRadioS" Label="РАЦИЯ / МЕГАФОН" Minimum="0" Maximum="100" Default="0" Step="5" Unit="%" Decimals="0" Margin="0,10,0,0"
                                                Hint="Узкая полоса частот и хрип, как из рации или громкоговорителя" />
-                                <c:SlashSlider x:Name="FxEchoS" Label="ЭХО" Minimum="0" Maximum="100" Default="0" Step="5" Unit="%" Decimals="0" Margin="0,10,0,0"
-                                               Hint="Повторы голоса" />
-                                <c:SlashSlider x:Name="FxCaveS" Label="ПЕЩЕРА" Minimum="0" Maximum="100" Default="0" Step="5" Unit="%" Decimals="0" Margin="0,10,0,0"
-                                               Hint="Гулкое помещение (реверберация)" />
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="18" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <c:SlashSlider x:Name="FxEchoS" Grid.Column="0" Label="ЭХО" Minimum="0" Maximum="100" Default="0" Step="5" Unit="%" Decimals="0"
+                                                   Hint="Повторы голоса" />
+                                    <c:SlashSlider x:Name="FxCaveS" Grid.Column="2" Label="ПЕЩЕРА" Minimum="0" Maximum="100" Default="0" Step="5" Unit="%" Decimals="0"
+                                                   Hint="Гулкое помещение (реверберация)" />
+                                </Grid>
                             </StackPanel>
                         </Border>
                     </Grid>
